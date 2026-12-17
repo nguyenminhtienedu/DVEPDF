@@ -150,7 +150,18 @@ jobs:
           changelog=""
           if [ -n "$(printf '%s' "$CUSTOM_NOTES" | tr -d '[:space:]')" ]; then
             changelog="$CUSTOM_NOTES"
-          else
+          elif [ -f ../CHANGELOG.md ]; then
+            ver="${TAG#v}"
+            changelog=$(awk -v tag="$TAG" -v ver="$ver" '
+              /^## / {
+                h=$0; sub(/^##[[:space:]]+/, "", h); sub(/[[:space:]]+.*$/, "", h)
+                if (h == tag || h == ver) { in_sec=1; next }
+                else if (in_sec) { exit }
+              }
+              in_sec { print }
+            ' ../CHANGELOG.md | sed '/./,$!d')
+          fi
+          if [ -z "$(printf '%s' "$changelog" | tr -d '[:space:]')" ]; then
             prev_tag=$(git -C .. describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
             if [ -n "$prev_tag" ]; then
               changelog=$(git -C .. log "${prev_tag}..HEAD" --pretty=format:"- %s" | head -n 20)
