@@ -39,7 +39,7 @@ jobs:
         include:
           - name: Windows
             os: windows-latest
-            targets: --win nsis portable --x64
+            targets: --win nsis --x64
           - name: Linux
             os: ubuntu-22.04
             targets: --linux AppImage deb --x64

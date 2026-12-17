@@ -61,7 +61,6 @@ Tải bản phát hành mới nhất tại trang [**Releases**](https://github.c
 | Hệ điều hành                  | Tên tệp                                                            | Ghi chú                                                                                              |
 | ----------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | Windows 10/11 (64-bit)        | `DVE-PDF-<phiên bản>-Windows-x64-Setup.exe`                        | **Khuyên dùng.** Cài đặt cho tài khoản hiện tại, không cần quyền Admin, hỗ trợ tự động cập nhật.     |
-| Windows 10/11 (64-bit)        | `DVE-PDF-<phiên bản>-Windows-x64-Portable.exe`                     | Chạy trực tiếp không cần cài đặt, tiện chép USB.                                                     |
 | macOS (Apple Silicon M1+)     | `DVE-PDF-<phiên bản>-macOS-arm64.dmg`                              | Mở tệp `.dmg` và kéo `DVE-PDF` vào Applications.                                                     |
 | macOS (Intel)                 | `DVE-PDF-<phiên bản>-macOS-x64.dmg`                                | Mở tệp `.dmg` và kéo `DVE-PDF` vào Applications.                                                     |
 | Ubuntu / Debian               | `DVE-PDF-<phiên bản>-Linux-amd64.deb`                              | `sudo apt install ./DVE-PDF-<phiên bản>-Linux-amd64.deb`                                             |
@@ -91,7 +90,7 @@ npm install
 
 npm run desktop              # Build và chạy ứng dụng Desktop
 npm run desktop:build        # Chỉ build mã nguồn Desktop
-npm run desktop:dist         # Đóng gói Setup.exe & Portable.exe (Windows x64) vào release/
+npm run desktop:dist         # Đóng gói bộ cài Setup.exe (Windows x64) vào release/
 npm run desktop:modules-pack # Đóng gói bộ xử lý để cài offline
 ```
 

@@ -42,10 +42,6 @@
       {
         "target": "nsis",
         "arch": ["x64"]
-      },
-      {
-        "target": "portable",
-        "arch": ["x64"]
       }
     ],
     "icon": "build-resources/icon.png",
@@ -67,9 +63,6 @@
     "createStartMenuShortcut": true,
     "shortcutName": "DVE-PDF",
     "uninstallDisplayName": "DVE-PDF"
-  },
-  "portable": {
-    "artifactName": "${productName}-${version}-Windows-x64-Portable.${ext}"
   },
   "mac": {
     "target": [
