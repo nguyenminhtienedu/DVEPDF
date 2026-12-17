@@ -1,5 +1,11 @@
 # Nhật ký cập nhật DVE-PDF
 
+## v1.0.2
+
+- Sắp xếp lại bố cục trang **Đánh số trang** cân đối hơn: mở rộng ô chọn Vị trí hết bị cắt chữ, chia 3 nhóm tùy chọn rõ ràng (Vị trí & tinh chỉnh, Phạm vi & định dạng, Kiểu chữ) với nhãn gọn thẳng hàng.
+- Thu gọn vùng kéo-thả sau khi nạp PDF để đẩy khung xem trước trang lên cao, bổ sung nút **Đổi tệp** nhanh và hỗ trợ kéo-thả PDF trực tiếp lên khung xem trước.
+- Hiển thị đồng bộ mã màu hex ở phần chọn màu chữ số trang.
+
 ## v1.0.1
 
 - Cập nhật biểu tượng ứng dụng **DVE-PDF** màu đỏ mới và nâng phiên bản lên `1.0.1`.
