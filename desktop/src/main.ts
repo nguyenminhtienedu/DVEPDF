@@ -65,10 +65,9 @@ if (!gotTheLock) {
 
 const APP_NAME = 'DVE-PDF';
 const APP_ORIGIN = 'app://bentopdf';
-const RELEASES_PAGE =
-  'https://github.com/nguyenminhtienedu/DVEPDF-releases/releases';
+const RELEASES_PAGE = 'https://github.com/nguyenminhtienedu/DVEPDF/releases';
 const LATEST_RELEASE_API =
-  'https://api.github.com/repos/nguyenminhtienedu/DVEPDF-releases/releases/latest';
+  'https://api.github.com/repos/nguyenminhtienedu/DVEPDF/releases/latest';
 const UPDATE_CHECK_TIMEOUT_MS = 10_000;
 
 // The window that last had focus: where menu actions and files from the OS go.

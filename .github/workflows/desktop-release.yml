@@ -1,7 +1,6 @@
 # Builds DVE-PDF installers for Windows, macOS, and Linux from a version tag
 # (e.g. v1.0.2) or manual dispatch, then publishes binaries + changelog + SHA-256
-# checksums to the dedicated public repository `nguyenminhtienedu/DVEPDF-releases`
-# so the source repository can stay Private while in-app auto-update stays public.
+# checksums to the GitHub Releases page of this repository.
 name: DVE-PDF Desktop Release (Windows, macOS, Linux)
 
 on:
@@ -19,9 +18,12 @@ on:
         required: false
         default: ''
       upload:
-        description: Publish artifacts to public DVEPDF-releases repo
+        description: Publish artifacts to GitHub Release
         type: boolean
         default: true
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -122,19 +124,14 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Publish release to nguyenminhtienedu/DVEPDF-releases
+      - name: Publish GitHub Release
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          RELEASE_REPO: nguyenminhtienedu/DVEPDF-releases
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_REPO: ${{ github.repository }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           CUSTOM_NOTES: ${{ github.event_name == 'workflow_dispatch' && inputs.notes || '' }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Missing secret RELEASES_TOKEN. Create a Fine-grained Personal Access Token with Contents: Read and write on $RELEASE_REPO and add it to repository secrets as RELEASES_TOKEN."
-            exit 1
-          fi
-
           cd artifacts
           shopt -s nullglob
           assets=(DVE-PDF-*.exe DVE-PDF-*.dmg DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
