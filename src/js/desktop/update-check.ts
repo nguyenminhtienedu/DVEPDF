@@ -13,7 +13,7 @@ const AUTO_KEY = 'cit:auto-update-check';
 const RESULT_KEY = 'cit:update-check';
 /** When the popup may show again after "Later" or closing it. */
 const SNOOZE_KEY = 'cit:update-snoozed-until';
-const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
+const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const DIALOG_ID = 'desktop-update-dialog';
 const TOAST_ID = 'desktop-update-toast';
@@ -456,9 +456,13 @@ function showStatusLink(result: StoredResult): void {
   });
   const icon = document.createElement('i');
   icon.className = 'ph ph-arrow-circle-up';
+  const badge = document.createElement('span');
+  badge.className =
+    'inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white';
+  badge.textContent = '1';
   const text = document.createElement('span');
   text.textContent = ds('updateStatus', { latest: result.latest });
-  link.append(icon, text);
+  link.append(icon, badge, text);
   (version.parentElement ?? version).after(link);
 }
 

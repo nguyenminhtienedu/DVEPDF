@@ -74,6 +74,7 @@ const UPDATE_CHECK_TIMEOUT_MS = 10_000;
 let activeWindow: BrowserWindow | null = null;
 let modulesManager: ModulesManager | null = null;
 let iconPath = '';
+let availableUpdateVersion: string | null = null;
 
 // Files the user explicitly handed to the app (OS "Open with", File > Open).
 // The renderer may only read paths that are in this set.
@@ -830,6 +831,15 @@ ipcMain.handle(
           : RELEASES_PAGE;
       const latest = release.tag_name.replace(/^v/i, '');
       const newer = isNewerVersion(latest, current);
+      if (newer) {
+        if (availableUpdateVersion !== latest) {
+          availableUpdateVersion = latest;
+          buildMenu();
+        }
+      } else if (availableUpdateVersion !== null) {
+        availableUpdateVersion = null;
+        buildMenu();
+      }
       const notes = extractReleaseNotes(release.body);
       pendingInstaller =
         newer && canSelfUpdate()
@@ -1343,7 +1353,9 @@ function buildMenu(): void {
     },
     {
       role: 'help' as const,
-      label: text.menuHelp,
+      label: availableUpdateVersion
+        ? `${text.menuHelp} (1)`
+        : text.menuHelp,
       submenu: [
         {
           label: fill(text.about, { app: APP_NAME }),
@@ -1352,7 +1364,9 @@ function buildMenu(): void {
           },
         },
         {
-          label: text.checkForUpdates,
+          label: availableUpdateVersion
+            ? `🔴 ${text.checkForUpdates} (v${availableUpdateVersion})`
+            : text.checkForUpdates,
           click: () => {
             activeWindow?.webContents.send(IPC_CHANNELS.TRIGGER_UPDATE_CHECK);
           },
