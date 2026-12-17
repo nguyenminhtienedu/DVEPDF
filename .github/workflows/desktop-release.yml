@@ -1,6 +1,6 @@
-# Builds DVE-PDF installers for Windows, macOS, and Linux from a version tag
-# (e.g. v1.0.2) or manual dispatch, then publishes binaries + changelog + SHA-256
-# checksums to the GitHub Releases page of this repository.
+# Builds DVE-PDF installers from a version tag (e.g. v1.0.2) or manual dispatch.
+# Windows and Linux build and publish to GitHub Releases immediately (~3 min),
+# while macOS builds independently and attaches .dmg packages whenever ready.
 name: DVE-PDF Desktop Release (Windows, macOS, Linux)
 
 on:
@@ -21,6 +21,10 @@ on:
         description: Publish artifacts to GitHub Release
         type: boolean
         default: true
+      include_macos:
+        description: Build macOS (.dmg) when GitHub macOS runners are available
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -36,9 +40,6 @@ jobs:
           - name: Windows
             os: windows-latest
             targets: --win nsis portable --x64
-          - name: macOS
-            os: macos-latest
-            targets: --mac dmg --x64 --arm64
           - name: Linux
             os: ubuntu-22.04
             targets: --linux AppImage deb --x64
@@ -76,7 +77,6 @@ jobs:
         shell: bash
         run: |
           npx electron-builder ${{ matrix.targets }} --publish never \
-            '-c.mac.artifactName=${productName}-${version}-macOS-${arch}.${ext}' \
             '-c.linux.artifactName=${productName}-${version}-Linux-${arch}.${ext}' \
             '-c.linux.maintainer=Nguyễn Minh Tiến <nguyenminhtienedu@users.noreply.github.com>'
         env:
@@ -88,10 +88,9 @@ jobs:
         run: |
           cd release
           shopt -s nullglob
-          files=(DVE-PDF-*-Windows-*.exe DVE-PDF-*-macOS-*.dmg DVE-PDF-*-Linux-*.AppImage DVE-PDF-*-Linux-*.deb)
+          files=(DVE-PDF-*-Windows-*.exe DVE-PDF-*-Linux-*.AppImage DVE-PDF-*-Linux-*.deb)
           test "${#files[@]}" -gt 0
-          if command -v sha256sum >/dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
-          $sum "${files[@]}" | tee "SHA256SUMS-${{ matrix.name }}.txt"
+          sha256sum "${files[@]}" | tee "SHA256SUMS-${{ matrix.name }}.txt"
           {
             echo "list<<EOF"
             for f in "${files[@]}" "SHA256SUMS-${{ matrix.name }}.txt"; do
@@ -107,9 +106,9 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish GitHub Release
+    name: Publish Windows & Linux Release
     needs: build
-    if: ${{ always() && (github.event_name == 'push' || inputs.upload) }}
+    if: ${{ always() && (github.event_name == 'push' || inputs.upload) && (needs.build.result == 'success' || needs.build.result == 'failure') }}
     runs-on: ubuntu-22.04
     steps:
       - name: Check out source repo for changelog
@@ -134,7 +133,7 @@ jobs:
         run: |
           cd artifacts
           shopt -s nullglob
-          assets=(DVE-PDF-*.exe DVE-PDF-*.dmg DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
+          assets=(DVE-PDF-*.exe DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
           test "${#assets[@]}" -gt 0
 
           sha_block=$(mktemp)
@@ -187,3 +186,110 @@ jobs:
             } > "$notes_file"
             gh release create "$TAG" "${assets[@]}" --title "DVE-PDF $TAG" --notes-file "$notes_file" --repo "$RELEASE_REPO"
           fi
+
+  build-macos:
+    name: macOS
+    if: ${{ github.event_name == 'push' || inputs.include_macos }}
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - name: Determine release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "ref=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out ${{ steps.tag.outputs.ref }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          HUSKY: '0'
+
+      - name: Build desktop bundle
+        run: node scripts/build-desktop.mjs
+
+      - name: Package (macOS)
+        shell: bash
+        run: >
+          npx electron-builder --mac dmg --x64 --arm64 --publish never
+          '-c.mac.artifactName=${productName}-${version}-macOS-${arch}.${ext}'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Generate macOS SHA-256 checksums
+        id: files
+        shell: bash
+        run: |
+          cd release
+          shopt -s nullglob
+          files=(DVE-PDF-*-macOS-*.dmg)
+          test "${#files[@]}" -gt 0
+          shasum -a 256 "${files[@]}" | tee SHA256SUMS-macOS.txt
+          {
+            echo "list<<EOF"
+            for f in "${files[@]}" SHA256SUMS-macOS.txt; do
+              echo "release/$f"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DVE-PDF-${{ steps.tag.outputs.ref }}-macOS
+          path: ${{ steps.files.outputs.list }}
+          if-no-files-found: error
+
+  publish-macos:
+    name: Attach macOS to Release
+    needs: [build-macos, publish]
+    if: ${{ always() && needs.build-macos.result == 'success' && (github.event_name == 'push' || inputs.upload) }}
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: DVE-PDF-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}-macOS
+          path: artifacts
+
+      - name: Attach macOS files to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_REPO: ${{ github.repository }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          cd artifacts
+          shopt -s nullglob
+          assets=(DVE-PDF-*.dmg SHA256SUMS-macOS.txt)
+          test "${#assets[@]}" -gt 0
+
+          if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber --repo "$RELEASE_REPO"
+          else
+            gh release create "$TAG" "${assets[@]}" --title "DVE-PDF $TAG" --notes "**SHA-256**" --repo "$RELEASE_REPO"
+          fi
+
+          existing_body=$(gh release view "$TAG" --repo "$RELEASE_REPO" --json body --jq '.body // ""')
+          notes_file=$(mktemp)
+          {
+            printf '%s\n' "$existing_body" | grep -v 'DVE-PDF-.*-macOS-'
+            while read -r hash fname; do
+              fname="${fname#\*}"
+              [ -n "$hash" ] && [ -n "$fname" ] && echo "- \`$fname\`: \`$hash\`"
+            done < SHA256SUMS-macOS.txt
+          } > "$notes_file"
+          gh release edit "$TAG" --notes-file "$notes_file" --repo "$RELEASE_REPO"
