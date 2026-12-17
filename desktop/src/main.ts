@@ -987,6 +987,30 @@ ipcMain.handle(
   }
 );
 
+ipcMain.handle(
+  IPC_CHANNELS.OPEN_PRINTER_PROPERTIES,
+  async (event, deviceName: unknown): Promise<boolean> => {
+    if (process.platform !== 'win32' || typeof deviceName !== 'string') {
+      return false;
+    }
+    const printers = await event.sender.getPrintersAsync();
+    const matched = printers.find((p) => p.name === deviceName);
+    if (!matched) return false;
+    try {
+      const child = spawn(
+        'rundll32.exe',
+        ['printui.dll,PrintUIEntry', '/e', '/n', matched.name],
+        { detached: true, stdio: 'ignore' }
+      );
+      child.unref();
+      return true;
+    } catch (e) {
+      console.warn('[Main] Could not open printer properties:', e);
+      return false;
+    }
+  }
+);
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {

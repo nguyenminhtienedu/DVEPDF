@@ -124,6 +124,7 @@ interface DesktopBridge {
   takeOpenedFile(): Promise<OpenedFile | null>;
   readOpenedFile(path: string): Promise<Uint8Array>;
   listPrinters(): Promise<PrinterInfo[]>;
+  openPrinterProperties?(deviceName: string): Promise<boolean>;
   print(request: PrintRequest): Promise<PrintResult>;
   setLanguage(lang: string): void;
   registerPickedFile(file: File): Promise<OpenedFile | null>;

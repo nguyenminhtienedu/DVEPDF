@@ -1,251 +1,123 @@
 <p align="center">
-  <img src="public/images/cit-pdf-logo.svg" width="112" alt="CIT-PDF">
+  <img src="public/images/dve-pdf-logo.png" width="112" alt="DVE-PDF">
 </p>
 
-<h1 align="center">CIT-PDF</h1>
+<h1 align="center">DVE-PDF</h1>
 
 <p align="center">
-  <b>Bộ công cụ PDF tiếng Việt cho Windows, macOS và Linux: đọc, sửa, chuyển đổi, nén, ký và bảo vệ tài liệu.</b><br>
-  Chạy hoàn toàn trên máy của bạn, tệp không bao giờ rời khỏi máy.
-</p>
-
-<p align="center">
-  <a href="https://github.com/Cuongyd196/cit-pdf/releases/latest"><img src="https://img.shields.io/github/v/release/Cuongyd196/cit-pdf?label=Phi%C3%AAn%20b%E1%BA%A3n&color=3b7a6e" alt="Phiên bản"></a>
-  <a href="https://github.com/Cuongyd196/cit-pdf/releases"><img src="https://img.shields.io/github/downloads/Cuongyd196/cit-pdf/total?label=L%C6%B0%E1%BB%A3t%20t%E1%BA%A3i&color=3b7a6e" alt="Lượt tải"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-3b7a6e" alt="Windows | macOS | Linux">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/Gi%E1%BA%A5y%20ph%C3%A9p-AGPL--3.0-3b7a6e" alt="AGPL-3.0"></a>
+  <b>Bộ công cụ PDF tiếng Việt chuyên cho Ký duyệt, Thêm ý kiến &amp; Xử lý tài liệu văn phòng trên Windows, macOS và Linux.</b><br>
+  Phát triển bởi <b>Nguyễn Minh Tiến</b> · Xử lý 100% trực tiếp trên máy tính, tài liệu không rời khỏi thiết bị.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cuongyd196/cit-pdf/releases/latest"><b>⬇ Tải CIT-PDF</b></a>
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF/releases/latest"><img src="https://img.shields.io/github/v/release/nguyenminhtienedu/DVEPDF?label=Phi%C3%AAn%20b%E1%BA%A3n&color=0b79f7" alt="Phiên bản"></a>
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF/releases"><img src="https://img.shields.io/github/downloads/nguyenminhtienedu/DVEPDF/total?label=L%C6%B0%E1%BB%A3t%20t%E1%BA%A3i&color=0b79f7" alt="Lượt tải"></a>
+  <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0b79f7" alt="Windows | macOS | Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Gi%E1%BA%A5y%20ph%C3%A9p-AGPL--3.0-0b79f7" alt="AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF/releases/latest"><b>⬇ Tải DVE-PDF</b></a>
   &nbsp;·&nbsp;
-  <a href="#tính-năng">Tính năng</a>
+  <a href="#tính-năng-nổi-bật">Tính năng</a>
   &nbsp;·&nbsp;
   <a href="#cài-đặt">Cài đặt</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Cuongyd196/cit-pdf/issues">Báo lỗi</a>
+  <a href="#build-từ-mã-nguồn">Build từ mã nguồn</a>
   &nbsp;·&nbsp;
-  <a href="#ủng-hộ-dự-án">☕ Ủng hộ</a>
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF/issues">Báo lỗi</a>
 </p>
 
-<p align="center">
-  <img src="screenshots/viewer.png" alt="Trình xem PDF của CIT-PDF với các thẻ Đọc, Trang, Sửa, Chuyển đổi" width="900">
-</p>
+## Tính năng nổi bật
 
-## Vì sao chọn CIT-PDF
+- **An toàn & Offline 100%:** Toàn bộ thao tác xem, ký, thêm ý kiến, ghép, tách, nén, chuyển đổi và OCR chạy trực tiếp trên máy tính; không tải tài liệu lên máy chủ, không cần tài khoản.
+- **Ký duyệt & Thêm ý kiến chuyên văn bản:**
+  - **Ký tay** trực tiếp trên trang tài liệu.
+  - **Chèn ảnh chữ ký / con dấu:** giữ nguyên màu sắc (dấu đỏ), ghi nhớ lịch sử các ảnh chữ ký đã dùng để chọn lại nhanh chóng.
+  - **Thêm ý kiến:** mặc định phông **Times New Roman**, hỗ trợ gõ tiếng Việt, căn lề trái/giữa/phải/đều hai bên, chỉnh cỡ chữ, màu chữ, nền và khung viền.
+  - **Khóa sửa nội dung gốc:** bảo toàn toàn vẹn nội dung PDF gốc, vẫn cho phép thêm chữ ký, hình ảnh và ý kiến; xác minh ghi tệp thực tế khi Lưu / Lưu thành.
+- **Đọc, sắp xếp & ghép tài liệu linh hoạt:**
+  - Thanh trang thu nhỏ bên trái hỗ trợ kéo-thả sắp xếp, di chuyển, xóa trang và kéo tệp từ bên ngoài vào để thêm trang.
+  - **Ghép PDF (`Merge PDF`):** hỗ trợ chọn và ghép cả tệp **PDF** lẫn định dạng **ảnh** (`PNG`, `JPG/JPEG`, `WebP`, `BMP`, `GIF`, `SVG`).
+  - **Đánh số trang:** tùy chọn vùng trang bắt đầu đánh số và giá trị số bắt đầu kèm xem trước trực quan.
+- **Hộp thoại In chuyên sâu:**
+  - Chọn máy in, **Thuộc tính máy in (`Properties…`)** mở trình cài đặt gốc của driver máy in Windows, Số bản, In theo bộ (`Collate`), In đen trắng, In dạng ảnh.
+  - Chọn khoảng trang, tập trang (tất cả / lẻ / chẵn), đảo ngược thứ tự trang, in 2 mặt, Tự xoay khớp khổ giấy, Căn giữa trang.
+  - Chế độ **Co giãn** (100%, vừa khổ, thu nhỏ, tỉ lệ `%`), **Nhiều trang / tờ** (`2, 4, 6, 9, 16`), **In sách (`Booklet`)** và khung **Xem trước có thu phóng (`50%–300%`, vừa khung, `Ctrl + cuộn chuột`)**.
+- **Giao diện Sáng / Tối & Tự động cập nhật:** mặc định giao diện Sáng gọn mắt, chuyển nhanh Sáng/Tối, tự động kiểm tra bản phát hành mới trên GitHub Releases và cập nhật một bước với bản cài Windows (`Setup.exe`).
 
-- 🔒 **Riêng tư tuyệt đối.** Mọi xử lý diễn ra ngay trên máy. Không tải tệp lên máy chủ, không cần tài khoản, dùng được cả khi không có mạng.
-- 🇻🇳 **Thuần Việt.** Giao diện, tên công cụ và hướng dẫn bằng tiếng Việt dễ hiểu. Nhận dạng chữ (OCR) hỗ trợ tiếng Việt có dấu.
-- 🧰 **Đủ việc văn phòng.** Hơn 100 công cụ: gộp, tách, nén, chuyển Word/Excel/PowerPoint, OCR bản scan, ký số, đặt mật khẩu…
-- 🆓 **Miễn phí, mã nguồn mở.** Phát hành theo giấy phép AGPL-3.0.
-
-## Tính năng
-
-### Làm việc ngay trên tài liệu đang mở
-
-Mở một tệp PDF là có thể đọc, tìm kiếm, in, và xử lý luôn bằng các thẻ phía trên: **Đọc · Trang · Sửa · Chuyển đổi · Tối ưu & bảo mật**. Mở nhiều tệp cùng lúc, mỗi tệp một tab.
-
-Thẻ **Trang** hiện toàn bộ trang dạng lưới: chọn bằng chuột (giữ Ctrl hoặc Shift để chọn nhiều), rồi xoay, xóa, trích ra tệp mới, chèn PDF hoặc trang trống, cuối cùng bấm **Lưu**.
-
-<p align="center">
-  <img src="screenshots/pages.png" alt="Thẻ Trang: lưới trang, chọn nhiều trang để xoay, xóa, trích" width="900">
-</p>
-
-### Hơn 100 công cụ, tìm trong một giây
-
-Trang chủ gom toàn bộ công cụ theo nhóm, có ô tìm kiếm (gõ không dấu cũng được, phím tắt **Ctrl+K**), hàng **Hay dùng** để ghim công cụ quen tay, và danh sách tệp mở gần đây.
-
-<p align="center">
-  <img src="screenshots/home.png" alt="Trang chủ CIT-PDF: tìm công cụ, mở tệp, công cụ hay dùng, tất cả công cụ" width="900">
-</p>
-
-| Nhóm                    | Một số công cụ                                                                                             |
+| Nhóm công cụ            | Một số chức năng chính                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Sắp xếp & quản lý**   | Gộp, chia, trích xuất, xóa, xoay, sắp xếp trang, thêm trang trống, gộp xen kẽ, sắp xếp bản quét hai mặt    |
-| **Chuyển từ PDF**       | PDF sang Word, Excel, văn bản, JPG/PNG/WebP, trích xuất ảnh, trích xuất bảng                               |
-| **Chuyển sang PDF**     | Word, Excel, PowerPoint, ảnh (JPG, PNG, HEIC…), văn bản, email, sách điện tử                               |
-| **Chỉnh sửa & ghi chú** | Sửa chữ trực tiếp, ghi chú, ký, đóng dấu mờ, đánh số trang, đầu trang và chân trang, cắt lề, điền biểu mẫu |
-| **Tối ưu & sửa lỗi**    | Nén (có giới hạn dung lượng tối đa), sửa PDF lỗi, PDF lưu trữ (PDF/A), sửa kích thước trang                |
-| **Bảo mật**             | Đặt và gỡ mật khẩu, chữ ký số, xác minh chữ ký, xóa thông tin tệp, làm sạch PDF                            |
-
-### Trang công cụ rõ ràng
-
-Chọn tệp xong, trang chia hai cột: bên trái là tệp và ảnh trang đầu, bên phải là tùy chọn kèm nút chạy. Việc nặng chạy ở nền nên cửa sổ không bị đơ, kèm thời gian đã chạy.
-
-<p align="center">
-  <img src="screenshots/compress.png" alt="Trang Nén PDF: tệp và ảnh xem trước bên trái, tùy chọn bên phải" width="900">
-</p>
-
-### Tất cả công cụ ngay bên cạnh tài liệu
-
-Thẻ **Tất cả công cụ** trong trình xem liệt kê mọi công cụ. Công cụ làm được tại chỗ thì chạy ngay trên tài liệu đang mở; công cụ có trang riêng thì mang theo tài liệu sang đó.
-
-<p align="center">
-  <img src="screenshots/all-tools.png" alt="Bảng Tất cả công cụ bên trái tài liệu đang mở" width="900">
-</p>
-
-### Giao diện sáng và tối
-
-<p align="center">
-  <img src="screenshots/home-light.png" alt="Trang chủ CIT-PDF ở giao diện sáng" width="900">
-</p>
-
-### Và hơn nữa
-
-- **Mở tệp từ Windows:** chuột phải một tệp `.pdf`, chọn **Open with › CIT-PDF** (hoặc đặt CIT-PDF làm ứng dụng mặc định). Nhiều tệp vẫn chỉ dùng một cửa sổ.
-- **Cập nhật một bước:** khi có bản mới, ứng dụng hiện hộp thoại với nút **Cập nhật và khởi động lại**. Ứng dụng tự tải bản cài đặt, kiểm tra mã SHA-256 rồi cài đè.
-- **Dùng được ở mạng bị chặn:** cài bộ xử lý từ một thư mục chép từ máy khác (Cài đặt › Bộ xử lý › _Cài từ thư mục…_).
-- **Tiếng Việt hoặc English,** đổi trong Cài đặt.
+| **Ký & Ghi chú**        | Ký tay, chèn ảnh chữ ký / dấu (nhớ chữ ký cũ), thêm ý kiến căn lề, đánh số trang, đóng dấu mờ (Watermark)  |
+| **Sắp xếp & Quản lý**   | Ghép PDF & Ảnh, chia PDF, trích xuất, xóa, xoay, sắp xếp trang kéo-thả, thêm trang trống                   |
+| **Chuyển từ PDF**       | PDF sang Word, Excel, văn bản, JPG/PNG/WebP, trích xuất ảnh                                                |
+| **Chuyển sang PDF**     | Word, Excel, PowerPoint, ảnh (JPG, PNG, WebP, HEIC…), văn bản, email, Markdown                             |
+| **Tối ưu & Bảo mật**    | Nén PDF, sửa PDF lỗi, PDF lưu trữ (PDF/A), đặt/gỡ mật khẩu, OCR tiếng Việt & tiếng Anh offline             |
 
 ## Cài đặt
 
-Tải tại trang [**Releases**](https://github.com/Cuongyd196/cit-pdf/releases/latest).
+Tải bản phát hành mới nhất tại trang [**Releases**](https://github.com/nguyenminhtienedu/DVEPDF/releases/latest):
 
-| Hệ điều hành                  | Tệp                                                                | Ghi chú                                                                                              |
+| Hệ điều hành                  | Tên tệp                                                            | Ghi chú                                                                                              |
 | ----------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Windows 10/11 (64-bit)        | `CIT-PDF-<phiên bản>-Windows-x64-Setup.exe`                        | **Nên dùng.** Cài cho tài khoản đang đăng nhập, không cần quyền Administrator. Có cập nhật một bước. |
-| Windows 10/11 (64-bit)        | `CIT-PDF-<phiên bản>-Windows-x64-Portable.exe`                     | Chạy thẳng không cần cài, chép được sang USB.                                                        |
-| Windows 10/11 (32-bit)        | `CIT-PDF-<phiên bản>-Windows-x86-Setup.exe` / `…-x86-Portable.exe` | Cho máy Windows 32-bit. Máy 64-bit nên dùng bản x64.                                                 |
-| macOS (chip Apple M1 trở lên) | `CIT-PDF-<phiên bản>-macOS-arm64.dmg`                              | Mở tệp, kéo CIT-PDF vào Applications.                                                                |
-| macOS (chip Intel)            | `CIT-PDF-<phiên bản>-macOS-x64.dmg`                                | Như trên.                                                                                            |
-| Ubuntu / Debian               | `CIT-PDF-<phiên bản>-Linux-amd64.deb`                              | `sudo apt install ./CIT-PDF-<phiên bản>-Linux-amd64.deb`                                             |
-| Linux khác                    | `CIT-PDF-<phiên bản>-Linux-x86_64.AppImage`                        | `chmod +x` rồi chạy, không cần cài.                                                                  |
+| Windows 10/11 (64-bit)        | `DVE-PDF-<phiên bản>-Windows-x64-Setup.exe`                        | **Khuyên dùng.** Cài đặt cho tài khoản hiện tại, không cần quyền Admin, hỗ trợ tự động cập nhật.     |
+| Windows 10/11 (64-bit)        | `DVE-PDF-<phiên bản>-Windows-x64-Portable.exe`                     | Chạy trực tiếp không cần cài đặt, tiện chép USB.                                                     |
+| macOS (Apple Silicon M1+)     | `DVE-PDF-<phiên bản>-macOS-arm64.dmg`                              | Mở tệp `.dmg` và kéo `DVE-PDF` vào Applications.                                                     |
+| macOS (Intel)                 | `DVE-PDF-<phiên bản>-macOS-x64.dmg`                                | Mở tệp `.dmg` và kéo `DVE-PDF` vào Applications.                                                     |
+| Ubuntu / Debian               | `DVE-PDF-<phiên bản>-Linux-amd64.deb`                              | `sudo apt install ./DVE-PDF-<phiên bản>-Linux-amd64.deb`                                             |
+| Linux khác                    | `DVE-PDF-<phiên bản>-Linux-x86_64.AppImage`                        | `chmod +x` rồi chạy trực tiếp.                                                                       |
 
-Mỗi bản phát hành ghi kèm mã **SHA-256** của từng tệp để bạn đối chiếu.
+> **Lưu ý khi mở bộ cài chưa ký số:**
+> - **Windows SmartScreen:** bấm **More info › Run anyway**.
+> - **macOS Gatekeeper:** chuột phải vào `DVE-PDF` › **Open**, hoặc chạy `xattr -cr /Applications/DVE-PDF.app` trong Terminal.
 
-> Các bộ cài chưa có chữ ký số của nhà phát hành.
->
-> - **Windows** có thể hiện cảnh báo SmartScreen: bấm **More info › Run anyway**.
-> - **macOS** chặn lần mở đầu: chuột phải vào CIT-PDF › **Open** › **Open**, hoặc chạy `xattr -cr /Applications/CIT-PDF.app` trong Terminal.
->
-> Nút "Cập nhật và khởi động lại" hiện chỉ có trên bản cài Windows; trên macOS và Linux nút này mở trang tải.
+### Bộ xử lý đi kèm & tải bổ sung
 
-### Bộ xử lý tải khi dùng lần đầu
-
-Bộ cài chỉ chứa phần lõi (khoảng 145 MB). Các bộ xử lý nặng được tải một lần khi bạn dùng công cụ cần đến chúng, kiểm tra mã băm, rồi lưu trên máy để dùng cả khi không có mạng. Khi tải, ứng dụng hiện dung lượng, phần trăm và cho phép hủy.
-
-| Bộ xử lý           | Dùng cho                                             | Nguồn                  | Kiểm tra         |
-| ------------------ | ---------------------------------------------------- | ---------------------- | ---------------- |
-| PyMuPDF            | PDF sang Word, Excel, văn bản                        | npm registry           | SHA-512          |
-| Ghostscript        | Nén mạnh, PDF/A                                      | npm registry           | SHA-512          |
-| LibreOffice        | Word, Excel, PowerPoint sang PDF                     | kho mã nguồn của dự án | SHA-256 từng tệp |
-| Tesseract OCR      | Nhận dạng chữ trong bản scan (tiếng Việt, tiếng Anh) | có sẵn trong bộ cài    | không cần tải    |
-| CoherentPDF (cpdf) | Xử lý trang                                          | có sẵn trong bộ cài    | không cần tải    |
-
-Có thể tải trước toàn bộ hoặc xóa bớt cho nhẹ ổ đĩa trong **Cài đặt › Bộ xử lý**.
+- **Có sẵn trong bộ cài:** Tesseract OCR (tiếng Việt & tiếng Anh), CoherentPDF (`cpdf`).
+- **Tải theo nhu cầu (lưu offline vĩnh viễn sau lần đầu):** PyMuPDF, Ghostscript, LibreOffice. Có thể quản lý hoặc cài đặt từ thư mục offline tại **Cài đặt › Bộ xử lý**.
 
 ## Chính sách quyền riêng tư
 
-_Cập nhật lần cuối: 05/11/2026_
-
-### Tệp của bạn không rời khỏi máy
-
-Mọi thao tác trên tài liệu (mở, sửa, ghép, nén, chuyển đổi, nhận dạng chữ, ký số…) đều chạy ngay trên máy của bạn. CIT-PDF không có máy chủ riêng và không gửi tệp, nội dung tệp, tên tệp hay thông tin trong tệp đi đâu cả. Ứng dụng không giữ bản sao tài liệu của bạn; tệp tạm dùng khi in được xóa ngay sau khi in xong.
-
-### Những gì CIT-PDF không thu thập
-
-- Không có tài khoản, không cần đăng nhập.
-- Không dùng công cụ thống kê, không theo dõi hành vi, không gửi báo cáo lỗi hay dữ liệu sử dụng về đâu.
-- Không có quảng cáo.
-
-### Những gì được lưu trên máy bạn
-
-Các thông tin sau chỉ nằm trong thư mục dữ liệu của ứng dụng trên máy bạn, không gửi đi đâu:
-
-- cài đặt (ngôn ngữ, máy in, tùy chọn in…);
-- danh sách tệp mở gần đây và công cụ yêu thích;
-- các bộ xử lý đã tải về.
-
-Gỡ ứng dụng hoặc xóa thư mục dữ liệu của ứng dụng là xóa hết những thông tin này.
-
-### Khi nào CIT-PDF dùng Internet
-
-Ứng dụng chỉ kết nối mạng trong các trường hợp dưới đây. Không trường hợp nào gửi tài liệu của bạn đi.
-
-| Khi nào                                           | Kết nối tới                                                           | Gửi đi những gì                                                                                             |
-| ------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Dùng lần đầu công cụ cần bộ xử lý nặng            | `registry.npmjs.org`, `raw.githubusercontent.com`, `cdn.jsdelivr.net` | Chỉ là yêu cầu tải tệp về. Có thể tránh hoàn toàn bằng cách cài bộ xử lý từ thư mục (xem phần trên).        |
-| Kiểm tra bản mới (tối đa một lần mỗi ngày)        | `api.github.com`                                                      | Chỉ là yêu cầu xem số phiên bản mới nhất.                                                                   |
-| Bấm "Cập nhật và khởi động lại"                   | `github.com`                                                          | Chỉ là yêu cầu tải bản cài đặt về.                                                                          |
-| Ký số **có** đóng dấu thời gian (tùy chọn)        | Máy chủ đóng dấu thời gian bạn chọn (ví dụ FreeTSA)                   | Mã băm (dấu vân tay) của tài liệu, không phải tài liệu. Ký số không đóng dấu thời gian thì không dùng mạng. |
-| Nhận dạng chữ ngôn ngữ khác tiếng Việt, tiếng Anh | Kho phông chữ Noto trên CDN                                           | Chỉ là yêu cầu tải phông chữ của ngôn ngữ đó.                                                               |
-| Bấm vào liên kết (trang dự án, ủng hộ…)           | Trang đó, mở bằng trình duyệt của bạn                                 | Như khi bạn tự mở trang đó.                                                                                 |
-
-Như mọi lượt truy cập mạng, các máy chủ trên nhìn thấy địa chỉ IP của bạn. Chúng có chính sách quyền riêng tư riêng.
-
-### Bảo mật
-
-Vì tài liệu không được gửi lên máy chủ nào, không có nguy cơ lộ tài liệu trên đường truyền hay trên máy chủ. Bộ xử lý tải về được kiểm tra mã băm trước khi dùng, bản cài đặt mới cũng được kiểm tra SHA-256 trước khi cài. Độ an toàn của tài liệu vì vậy phụ thuộc vào chính máy tính của bạn: hãy giữ hệ điều hành và phần mềm diệt virus luôn cập nhật.
-
-### Mã nguồn mở
-
-CIT-PDF là phần mềm mã nguồn mở. Bạn có thể tự kiểm tra mọi điều ghi ở đây trong mã nguồn của kho này, hoặc tự build ứng dụng từ mã nguồn.
-
-### Thay đổi chính sách
-
-Khi chính sách này thay đổi, nội dung mới được cập nhật tại đây kèm ngày cập nhật. Các thay đổi cũng được ghi trong lịch sử của kho mã nguồn.
-
-### Liên hệ
-
-Vui lòng liên hệ nhà phát triển Nguyễn Minh Tiến khi cần hỗ trợ hoặc phản hồi lỗi.
+- **Không thu thập dữ liệu:** DVE-PDF không yêu cầu đăng nhập, không gắn mã theo dõi hành vi, không có quảng cáo và không gửi tệp hay nội dung PDF lên bất kỳ máy chủ nào.
+- **Kết nối mạng tùy chọn:** Ứng dụng chỉ kết nối Internet khi bạn tải bộ xử lý nặng lần đầu, kiểm tra/tải bản cập nhật từ `github.com` / `api.github.com`, hoặc dùng ký/đóng dấu thời gian (TSA) do bạn chọn.
+- **Lưu trữ cục bộ:** Cài đặt giao diện, lịch sử chữ ký đã chọn, danh sách tệp mở gần đây và bộ xử lý đã tải chỉ nằm trên máy của bạn.
 
 ## Build từ mã nguồn
 
-Cần Node.js 20 trở lên.
+Yêu cầu Node.js 20+ (khuyên dùng Node.js 22):
 
 ```bash
 npm install
 
-npm run desktop              # build và chạy ứng dụng
-npm run desktop:build        # chỉ build
-npm run desktop:dist         # đóng gói bộ cài Windows 64-bit vào release/
-npm run desktop:dist:x86     # bộ cài Windows 32-bit (Electron 43)
-# macOS và Linux: workflow .github/workflows/desktop-release.yml (chạy tay với tag)
-npm run desktop:modules-pack # gói bộ xử lý ngoại tuyến cho mạng bị chặn
+npm run desktop              # Build và chạy ứng dụng Desktop
+npm run desktop:build        # Chỉ build mã nguồn Desktop
+npm run desktop:dist         # Đóng gói Setup.exe & Portable.exe (Windows x64) vào release/
+npm run desktop:modules-pack # Đóng gói bộ xử lý để cài offline
 ```
 
-Trong terminal của VS Code, biến `ELECTRON_RUN_AS_NODE=1` được đặt sẵn và làm Electron chạy như Node thường. Hãy bỏ biến này trước khi chạy `npm run desktop`.
+Khi chạy trên Windows từ terminal VS Code, nếu có biến môi trường `ELECTRON_RUN_AS_NODE`, cần gỡ biến này trước khi khởi chạy Electron (`Remove-Item Env:ELECTRON_RUN_AS_NODE`). Đẩy tag phiên bản dạng `v1.0.x` lên GitHub sẽ tự động kích hoạt workflow [.github/workflows/desktop-release.yml](.github/workflows/desktop-release.yml) để build và đính kèm bộ cài cho Windows, macOS và Linux.
 
-Kiến trúc bản desktop được mô tả trong [DESKTOP.md](DESKTOP.md). Hướng dẫn gốc của BentoPDF cho bản web (Docker, self-host, cấu hình WASM) được giữ nguyên tại [README.bentopdf.md](README.bentopdf.md).
+## Thay đổi so với BentoPDF gốc
 
-## Thay đổi so với BentoPDF
+**DVE-PDF** được **Nguyễn Minh Tiến** phát triển (năm 2026) dựa trên mã nguồn mở [BentoPDF](https://github.com/alam00000/bentopdf) `2.8.8` với trọng tâm cho nghiệp vụ văn bản tiếng Việt trên máy tính:
 
-Ứng dụng là bản tùy biến (fork) của [BentoPDF](https://github.com/alam00000/bentopdf) 2.8.8, phát triển bởi Nguyễn Minh Tiến và đóng gói thành ứng dụng Desktop Windows trong năm 2026. Đây **không phải** sản phẩm chính thức của BentoPDF.
-
-- Thêm lớp vỏ Electron (`desktop/`) với giao thức `app://` riêng để chạy ứng dụng không cần máy chủ web.
-- Thêm trình quản lý bộ xử lý (`desktop/src/modules-manager.ts`): tải, kiểm tra mã băm, lưu trên máy, cho hủy giữa chừng, và cài từ gói ngoại tuyến.
-- Thêm giao diện desktop (`src/js/desktop/`): thanh biểu tượng, trang chủ, trình xem có các thẻ làm việc và lưới trang, trang công cụ hai cột, cùng hai trang `cit-about.html` và `cit-settings.html`.
-- Chạy PyMuPDF và Ghostscript trong worker để giao diện không bị đơ.
-- Khóa/ẩn tính năng sửa hoặc xóa nội dung gốc của PDF, vẫn giữ đầy đủ chức năng thêm văn bản, hình ảnh, chữ ký và ghi chú.
-- Đổi thông tin tác giả, ngôn ngữ mặc định (tiếng Việt) và Việt hóa tên công cụ.
-- Thêm script build và cấu hình đóng gói (`scripts/build-desktop.mjs`, `electron-builder.json`).
-
-Phần xử lý PDF của BentoPDF được giữ nguyên, kể cả dòng producer trong metadata của các tệp PDF xuất ra.
+- Đóng gói hoàn chỉnh bằng Electron (`desktop/`) với giao thức `app://` chạy offline hoàn toàn.
+- Tinh chỉnh giao diện Sáng/Tối đồng bộ, mặc định tiếng Việt và phông chữ Times New Roman cho khối thêm ý kiến.
+- Khóa/ẩn chỉnh sửa trực tiếp nội dung gốc PDF để tránh làm sai lệch văn bản, tập trung vào ký tay, chèn ảnh chữ ký/dấu và thêm ý kiến căn lề.
+- Bổ sung hộp thoại In chuyên sâu (thuộc tính máy in Windows, nhiều trang/tờ, in sách Booklet, thu phóng xem trước), ghép PDF kèm ảnh và cơ chế tự động kiểm tra/cập nhật từ GitHub Releases.
 
 ## Giấy phép
 
-Ứng dụng được phát hành theo [GNU AGPL-3.0](LICENSE). Bạn được dùng, sửa đổi và phân phối lại, với điều kiện bản phân phối của bạn cũng công khai mã nguồn theo AGPL-3.0.
+Phân phối theo giấy phép [GNU AGPL-3.0](LICENSE):
 
-- Bản quyền phần mã gốc: © BentoPDF Contributors.
-- Bản quyền phần sửa đổi: © 2026 Phát triển bởi Nguyễn Minh Tiến.
+- Bản quyền mã nguồn gốc: © BentoPDF Contributors.
+- Bản quyền phần phát triển và tùy biến DVE-PDF: © 2026 Phát triển bởi **Nguyễn Minh Tiến**.
 
-BentoPDF còn có giấy phép thương mại riêng cho ai muốn dùng trong sản phẩm đóng nguồn; xem [bentopdf.com/licensing.html](https://bentopdf.com/licensing.html). CIT-PDF không cấp giấy phép đó.
-
-### Thành phần bên thứ ba
-
-| Thành phần                                      | Giấy phép  | Mã nguồn                                                                                                         |
+| Thành phần                                      | Giấy phép  | Nguồn                                                                                                            |
 | ----------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| BentoPDF                                        | AGPL-3.0   | [alam00000/bentopdf](https://github.com/alam00000/bentopdf)                                                      |
+| BentoPDF                                        | AGPL-3.0   | [alam0000/bentopdf](https://github.com/alam0000/bentopdf)                                                      |
 | PyMuPDF                                         | AGPL-3.0   | [pymupdf/PyMuPDF](https://github.com/pymupdf/PyMuPDF)                                                            |
 | Ghostscript                                     | AGPL-3.0   | [ArtifexSoftware/ghostpdl](https://github.com/ArtifexSoftware/ghostpdl)                                          |
 | CoherentPDF (cpdf)                              | AGPL-3.0   | [coherentgraphics/coherentpdf.js](https://github.com/coherentgraphics/coherentpdf.js)                            |
 | LibreOffice                                     | MPL-2.0    | [libreoffice.org](https://www.libreoffice.org/about-us/source-code/)                                             |
 | Tesseract OCR, tesseract.js và dữ liệu ngôn ngữ | Apache-2.0 | [tesseract-ocr](https://github.com/tesseract-ocr), [naptha/tesseract.js](https://github.com/naptha/tesseract.js) |
-| Noto Sans (font chữ cho OCR)                    | OFL-1.1    | [googlefonts/noto-fonts](https://github.com/googlefonts/noto-fonts)                                              |
-| Inter (font giao diện)                          | OFL-1.1    | [rsms/inter](https://github.com/rsms/inter)                                                                      |
-
-## Ghi nhận
-
-Cảm ơn nhóm tác giả và cộng đồng BentoPDF đã xây dựng bộ công cụ gốc. Lỗi liên quan đến bản desktop xin báo cho nhà phát triển Nguyễn Minh Tiến, không báo cho BentoPDF.
-
-<sub>Ảnh minh họa dùng một tài liệu mẫu hư cấu.</sub>

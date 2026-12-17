@@ -1,8 +1,8 @@
 /**
  * Desktop print dialog. Electron has no print preview and the Windows system
  * dialog cannot show one for it, so the app brings its own: rich layout and
- * printer settings on the left, an accurate live sheet preview on the right,
- * and silent printing through Chromium's PDF viewer (or high-DPI raster when
+ * printer settings on the left, a zoomable sheet preview on the right, and
+ * silent printing through Chromium's PDF viewer (or high-DPI raster when
  * requested).
  */
 import { getStoredItem, setStoredItem } from '../utils/safe-storage.js';
@@ -93,6 +93,7 @@ const MIN_PRINT_DPI = 200;
 const PRINT_PIXEL_BUDGET = 150e6;
 const PREVIEW_SCALE = 1.35;
 const MAX_CANVAS_SIDE = 5000;
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] as const;
 
 const FIELD_CLASS =
   'w-full rounded-md border border-gray-600 bg-gray-900 px-2.5 py-1.5 text-xs text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent';
@@ -143,7 +144,10 @@ function checkboxRow(labelKey: DesktopStringKey, checked: boolean): {
     'label',
     'inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-gray-200'
   );
-  const input = el('input', 'h-3.5 w-3.5 cursor-pointer rounded border-gray-600 accent-indigo-600');
+  const input = el(
+    'input',
+    'h-3.5 w-3.5 flex-shrink-0 cursor-pointer rounded border-gray-600 accent-indigo-600'
+  );
   input.type = 'checkbox';
   input.checked = checked;
   row.append(input, el('span', '', ds(labelKey)));
@@ -160,7 +164,10 @@ function radioRow(
     'label',
     'flex cursor-pointer select-none items-center gap-2 text-xs text-gray-200'
   );
-  const input = el('input', 'h-3.5 w-3.5 cursor-pointer accent-indigo-600');
+  const input = el(
+    'input',
+    'h-3.5 w-3.5 flex-shrink-0 cursor-pointer accent-indigo-600'
+  );
   input.type = 'radio';
   input.name = name;
   input.value = value;
@@ -178,7 +185,7 @@ async function renderPage(
   page: PdfPage,
   scale: number,
   quarterTurn: boolean,
-  intent: string = 'print'
+  intent = 'print'
 ): Promise<HTMLCanvasElement> {
   const base = page.getViewport({ scale: 1 });
   const longest = Math.max(base.width, base.height) * scale;
@@ -236,14 +243,14 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   overlay.id = DIALOG_ID;
   const dialog = el(
     'div',
-    'flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-800 shadow-2xl'
+    'flex h-[min(88vh,740px)] w-[96vw] max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-800 shadow-2xl'
   );
   overlay.append(dialog);
 
   // ------------------------------------------------------------------ Header
   const header = el(
     'div',
-    'flex items-center justify-between border-b border-gray-700 px-5 py-3'
+    'flex flex-shrink-0 items-center justify-between border-b border-gray-700 px-5 py-3'
   );
   const title = el(
     'h3',
@@ -261,11 +268,12 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   closeButton.append(el('i', 'ph ph-x text-lg'));
   header.append(title, closeButton);
 
-  // -------------------------------------------------------------- Top Bar
+  // -------------------------------------------------------------- Top Bar (2 clean rows)
   const topBar = el(
     'div',
-    'flex flex-wrap items-center gap-3 border-b border-gray-700 bg-gray-900/30 px-5 py-2.5'
+    'flex-shrink-0 space-y-2 border-b border-gray-700 bg-gray-900/30 px-5 py-2.5'
   );
+  const printerRow = el('div', 'flex items-center gap-2.5');
   const printerSelect = select(
     printers.map((printer): [string, string] => [
       printer.name,
@@ -275,15 +283,56 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     ]),
     ''
   );
-  printerSelect.className = `${FIELD_CLASS} min-w-[210px] flex-1`;
+  printerSelect.className = `${FIELD_CLASS} min-w-0 flex-1`;
   const preferred =
     printers.find((printer) => printer.name === saved.printer) ??
     printers.find((printer) => printer.isDefault) ??
     printers[0];
   if (preferred) printerSelect.value = preferred.name;
 
-  const copiesWrap = el('label', 'flex items-center gap-1.5 text-xs text-gray-300');
-  copiesWrap.append(el('span', 'whitespace-nowrap', `${ds('printCopies')}:`));
+  const propertiesButton = el(
+    'button',
+    'inline-flex flex-shrink-0 items-center gap-1.5 rounded-md border border-gray-600 bg-gray-800 px-3 py-1.5 text-xs font-medium text-gray-200 transition-colors hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50'
+  );
+  propertiesButton.type = 'button';
+  propertiesButton.title = ds('printPropertiesTitle');
+  propertiesButton.append(
+    el('i', 'ph ph-sliders text-sm text-indigo-400'),
+    ds('printProperties')
+  );
+  propertiesButton.disabled = printers.length === 0;
+
+  if (printers.length > 0) {
+    const printerLabel = el(
+      'label',
+      'flex min-w-0 flex-1 items-center gap-2 text-xs text-gray-300'
+    );
+    printerLabel.append(
+      el('span', 'whitespace-nowrap font-medium', `${ds('printPrinter')}:`),
+      printerSelect
+    );
+    printerRow.append(printerLabel);
+    if (bridge.platform === 'win32' && bridge.openPrinterProperties) {
+      printerRow.append(propertiesButton);
+    }
+  } else {
+    printerRow.append(
+      el(
+        'p',
+        'flex-1 rounded-md bg-gray-900 px-3 py-1.5 text-xs text-red-400',
+        ds('printNoPrinters')
+      )
+    );
+  }
+
+  const quickOptionsRow = el('div', 'flex flex-wrap items-center gap-4');
+  const copiesWrap = el(
+    'label',
+    'flex items-center gap-1.5 text-xs text-gray-300'
+  );
+  copiesWrap.append(
+    el('span', 'whitespace-nowrap font-medium', `${ds('printCopies')}:`)
+  );
   const copiesInput = el('input', `${FIELD_CLASS} !w-16 text-center`);
   copiesInput.type = 'number';
   copiesInput.min = '1';
@@ -292,33 +341,26 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   copiesWrap.append(copiesInput);
 
   const collateCtrl = checkboxRow('printCollate', saved.collate !== false);
-  const grayscaleCtrl = checkboxRow('printAsGrayscale', saved.grayscale === true);
-  const printAsImgCtrl = checkboxRow('printAsImage', saved.printAsImage === true);
-
-  if (printers.length > 0) {
-    const printerLabel = el('label', 'flex min-w-[240px] flex-1 items-center gap-2 text-xs text-gray-300');
-    printerLabel.append(el('span', 'whitespace-nowrap', `${ds('printPrinter')}:`), printerSelect);
-    topBar.append(printerLabel);
-  } else {
-    topBar.append(
-      el(
-        'p',
-        'rounded-md bg-gray-900 px-3 py-1.5 text-xs text-red-400 flex-1',
-        ds('printNoPrinters')
-      )
-    );
-  }
-  topBar.append(
+  const grayscaleCtrl = checkboxRow(
+    'printAsGrayscale',
+    saved.grayscale === true
+  );
+  const printAsImgCtrl = checkboxRow(
+    'printAsImage',
+    saved.printAsImage === true
+  );
+  quickOptionsRow.append(
     copiesWrap,
     collateCtrl.row,
     grayscaleCtrl.row,
     printAsImgCtrl.row
   );
+  topBar.append(printerRow, quickOptionsRow);
 
   // ------------------------------------------------------- Controls (Left)
   const controlsCol = el(
     'div',
-    'w-[475px] flex-shrink-0 space-y-3 overflow-y-auto border-r border-gray-700 p-4'
+    'w-[540px] flex-shrink-0 space-y-3 overflow-y-auto border-r border-gray-700 p-4'
   );
 
   // --- Card 1: Print Range
@@ -342,7 +384,7 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     ds('printPagesCustom'),
     false
   );
-  const rangeInput = el('input', `${FIELD_CLASS} !py-1`);
+  const rangeInput = el('input', `${FIELD_CLASS} min-w-0 flex-1 !py-1`);
   rangeInput.type = 'text';
   rangeInput.placeholder = ds('printPagesHint');
   rangeInput.disabled = true;
@@ -354,27 +396,34 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
 
   const subsetSelect = select<PrintSubset>(
     [
-      ['all', ds('printSubsetAll')],
+      ['all', ds('printSubsetAllShort')],
       ['odd', ds('printSubsetOdd')],
       ['even', ds('printSubsetEven')],
     ],
     'all'
   );
-  const subsetWrap = el('label', 'mt-2 flex items-center gap-2');
+  const subsetWrap = el('label', 'mt-2 block');
   subsetWrap.append(
-    el('span', 'whitespace-nowrap text-xs text-gray-400', `${ds('printSubset')}:`),
+    el('span', LABEL_CLASS, ds('printSubset')),
     subsetSelect
   );
   const reverseCtrl = checkboxRow('printReversePages', false);
   reverseCtrl.row.classList.add('mt-2');
 
   const rangeList = el('div', 'space-y-1.5');
-  rangeList.append(rangeCurrent.row, rangeAll.row, customRow, rangeError, subsetWrap, reverseCtrl.row);
+  rangeList.append(
+    rangeCurrent.row,
+    rangeAll.row,
+    customRow,
+    rangeError,
+    subsetWrap,
+    reverseCtrl.row
+  );
   rangeCard.append(rangeList);
 
-  // --- Card 2: Duplex & Auto Alignment
+  // --- Card 2: Page Options & Duplex
   const duplexCard = el('div', CARD_CLASS);
-  duplexCard.append(el('div', CARD_TITLE_CLASS, ds('printSides')));
+  duplexCard.append(el('div', CARD_TITLE_CLASS, ds('printPageOptions')));
   const initialDuplex: PrintDuplexMode = saved.duplex ?? 'simplex';
   const duplexEnableCtrl = checkboxRow(
     'printSides',
@@ -383,25 +432,34 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   const flipLongRadio = radioRow(
     'cit-duplex-edge',
     'longEdge',
-    ds('printLongEdge'),
+    ds('printLongEdgeShort'),
     initialDuplex !== 'shortEdge'
   );
   const flipShortRadio = radioRow(
     'cit-duplex-edge',
     'shortEdge',
-    ds('printShortEdge'),
+    ds('printShortEdgeShort'),
     initialDuplex === 'shortEdge'
   );
   const duplexSub = el('div', 'ml-5 mt-1.5 space-y-1');
   duplexSub.append(flipLongRadio.row, flipShortRadio.row);
 
-  const autoRotateCtrl = checkboxRow('printAutoRotate', saved.autoRotate !== false);
-  const autoCenterCtrl = checkboxRow('printAutoCenter', saved.autoCenter !== false);
+  const autoRotateCtrl = checkboxRow(
+    'printAutoRotate',
+    saved.autoRotate !== false
+  );
+  const autoCenterCtrl = checkboxRow(
+    'printAutoCenter',
+    saved.autoCenter !== false
+  );
   const choosePaperByPdfCtrl = checkboxRow(
     'printChoosePaperByPdf',
     saved.choosePaperByPdf === true
   );
-  const alignGroup = el('div', 'mt-3 space-y-1.5 border-t border-gray-700 pt-2.5');
+  const alignGroup = el(
+    'div',
+    'mt-2.5 space-y-1.5 border-t border-gray-700 pt-2.5'
+  );
   alignGroup.append(
     autoRotateCtrl.row,
     autoCenterCtrl.row,
@@ -417,11 +475,11 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   handlingCard.append(el('div', CARD_TITLE_CLASS, ds('printHandling')));
 
   let handlingMode: PrintHandlingMode = saved.handling ?? 'scale';
-  const modeTabs = el('div', 'mb-2.5 grid grid-cols-3 gap-1');
+  const modeTabs = el('div', 'mb-2.5 grid grid-cols-3 gap-1.5');
   const makeModeBtn = (mode: PrintHandlingMode, key: DesktopStringKey) => {
     const btn = el(
       'button',
-      'rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors'
+      'whitespace-nowrap rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors'
     );
     btn.type = 'button';
     btn.textContent = ds(key);
@@ -429,17 +487,37 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     return btn;
   };
   const btnScale = makeModeBtn('scale', 'printModeScale');
-  const btnMultiple = makeModeBtn('multiple', 'printModeMultiple');
-  const btnBooklet = makeModeBtn('booklet', 'printModeBooklet');
+  const btnMultiple = makeModeBtn('multiple', 'printModeMultipleShort');
+  const btnBooklet = makeModeBtn('booklet', 'printModeBookletShort');
   modeTabs.append(btnScale, btnMultiple, btnBooklet);
 
   // Subpanel: Scale
   const panelScale = el('div', 'space-y-1.5');
   const initScaleMode: PrintScaleMode = saved.scaleMode ?? 'fit';
-  const scaleNoneRadio = radioRow('cit-scale-mode', 'none', ds('printScaleNone'), initScaleMode === 'none');
-  const scaleFitRadio = radioRow('cit-scale-mode', 'fit', ds('printFit'), initScaleMode === 'fit');
-  const scaleShrinkRadio = radioRow('cit-scale-mode', 'shrink', ds('printScaleShrink'), initScaleMode === 'shrink');
-  const scaleCustomRadio = radioRow('cit-scale-mode', 'custom', ds('printScaleCustom'), initScaleMode === 'custom');
+  const scaleNoneRadio = radioRow(
+    'cit-scale-mode',
+    'none',
+    ds('printScaleNone'),
+    initScaleMode === 'none'
+  );
+  const scaleFitRadio = radioRow(
+    'cit-scale-mode',
+    'fit',
+    ds('printFit'),
+    initScaleMode === 'fit'
+  );
+  const scaleShrinkRadio = radioRow(
+    'cit-scale-mode',
+    'shrink',
+    ds('printScaleShrink'),
+    initScaleMode === 'shrink'
+  );
+  const scaleCustomRadio = radioRow(
+    'cit-scale-mode',
+    'custom',
+    ds('printScaleCustom'),
+    initScaleMode === 'custom'
+  );
   const customScaleInput = el('input', `${FIELD_CLASS} !w-16 !py-1 text-center`);
   customScaleInput.type = 'number';
   customScaleInput.min = '10';
@@ -482,9 +560,15 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     saved.printPageBorder !== false
   );
   const ppsWrap = el('label', 'block');
-  ppsWrap.append(el('span', LABEL_CLASS, ds('printPagesPerSheet')), pagesPerSheetSelect);
+  ppsWrap.append(
+    el('span', LABEL_CLASS, ds('printPagesPerSheet')),
+    pagesPerSheetSelect
+  );
   const orderWrap = el('label', 'block');
-  orderWrap.append(el('span', LABEL_CLASS, ds('printPageOrder')), pageOrderSelect);
+  orderWrap.append(
+    el('span', LABEL_CLASS, ds('printPageOrder')),
+    pageOrderSelect
+  );
   panelMultiple.append(ppsWrap, orderWrap, borderCtrl.row);
 
   // Subpanel: Booklet
@@ -498,7 +582,10 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     saved.bookletSubset ?? 'both'
   );
   const bookletWrap = el('label', 'block');
-  bookletWrap.append(el('span', LABEL_CLASS, ds('printBookletSubset')), bookletSubsetSelect);
+  bookletWrap.append(
+    el('span', LABEL_CLASS, ds('printBookletSubset')),
+    bookletSubsetSelect
+  );
   panelBooklet.append(bookletWrap);
 
   handlingCard.append(modeTabs, panelScale, panelMultiple, panelBooklet);
@@ -521,9 +608,9 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   );
   const printWhatSelect = select<PrintWhatMode>(
     [
-      ['documentAndAnnots', ds('printWhatDocAndAnnots')],
-      ['documentOnly', ds('printWhatDocOnly')],
-      ['flatten', ds('printWhatFlatten')],
+      ['documentAndAnnots', ds('printWhatDocAndAnnotsShort')],
+      ['documentOnly', ds('printWhatDocOnlyShort')],
+      ['flatten', ds('printWhatFlattenShort')],
     ],
     saved.printWhat ?? 'documentAndAnnots'
   );
@@ -540,7 +627,7 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   );
   paperCard.append(paperFields);
 
-  const lowerGrid = el('div', 'grid grid-cols-2 gap-3');
+  const lowerGrid = el('div', 'grid grid-cols-[1.15fr_0.85fr] gap-3');
   lowerGrid.append(handlingCard, paperCard);
 
   controlsCol.append(upperGrid, lowerGrid);
@@ -549,41 +636,76 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   const previewCol = el('div', 'flex min-w-0 flex-1 flex-col bg-gray-900');
   const previewHeader = el(
     'div',
-    'flex flex-wrap items-center justify-between gap-2 border-b border-gray-700 px-4 py-2 text-[11px] text-gray-300'
+    'flex flex-shrink-0 flex-wrap items-center justify-between gap-2 border-b border-gray-700 px-4 py-2 text-[11px] text-gray-300'
   );
-  const previewTitleEl = el('span', 'font-semibold text-gray-200', ds('printPreviewTitle'));
+  const previewTitleEl = el(
+    'span',
+    'font-semibold text-gray-200',
+    ds('printPreviewTitle')
+  );
   const previewMetaEl = el('span', 'text-gray-400 tabular-nums');
   previewHeader.append(previewTitleEl, previewMetaEl);
 
-  const stage = el(
+  // Fixed-height scrollable stage prevents preview size changes from expanding the dialog.
+  const stage = el('div', 'min-h-0 flex-1 overflow-auto p-4');
+  const stageInner = el(
     'div',
-    'flex min-h-0 flex-1 items-center justify-center overflow-hidden p-5'
+    'flex min-h-full min-w-full items-center justify-center'
   );
-  const paper = el('div', 'relative overflow-hidden shadow-xl');
+  const paper = el('div', 'relative flex-shrink-0 overflow-hidden shadow-xl');
   paper.style.background = '#ffffff';
   paper.style.border = '1px solid rgba(0, 0, 0, 0.18)';
-  stage.append(paper);
+  stageInner.append(paper);
+  stage.append(stageInner);
 
-  const prevButton = el(
-    'button',
-    'rounded-md border border-gray-700 px-2 py-1 text-gray-300 transition-colors hover:bg-gray-800 disabled:opacity-40'
-  );
+  const pagerBtnClass =
+    'rounded-md border border-gray-700 px-2 py-1 text-gray-300 transition-colors hover:bg-gray-800 disabled:opacity-40';
+  const prevButton = el('button', pagerBtnClass);
   prevButton.type = 'button';
   prevButton.title = ds('printPrev');
   prevButton.append(el('i', 'ph ph-caret-left text-sm'));
-  const pagerLabel = el('span', 'min-w-[7rem] text-center text-xs text-gray-300');
-  const nextButton = el(
-    'button',
-    'rounded-md border border-gray-700 px-2 py-1 text-gray-300 transition-colors hover:bg-gray-800 disabled:opacity-40'
+  const pagerLabel = el(
+    'span',
+    'min-w-[6.5rem] text-center text-xs text-gray-300 tabular-nums'
   );
+  const nextButton = el('button', pagerBtnClass);
   nextButton.type = 'button';
   nextButton.title = ds('printNext');
   nextButton.append(el('i', 'ph ph-caret-right text-sm'));
+
+  const pageNav = el('div', 'flex items-center gap-2');
+  pageNav.append(prevButton, pagerLabel, nextButton);
+
+  const zoomOutBtn = el('button', pagerBtnClass);
+  zoomOutBtn.type = 'button';
+  zoomOutBtn.title = ds('printPreviewZoomOut');
+  zoomOutBtn.append(el('i', 'ph ph-minus text-xs'));
+
+  const zoomSelect = select<string>(
+    [
+      ['fit', ds('printPreviewZoomFit')],
+      ...ZOOM_STEPS.map((z): [string, string] => [
+        String(z),
+        `${Math.round(z * 100)}%`,
+      ]),
+    ],
+    'fit'
+  );
+  zoomSelect.className = `${FIELD_CLASS} !w-24 !py-1 text-center`;
+
+  const zoomInBtn = el('button', pagerBtnClass);
+  zoomInBtn.type = 'button';
+  zoomInBtn.title = ds('printPreviewZoomIn');
+  zoomInBtn.append(el('i', 'ph ph-plus text-xs'));
+
+  const zoomNav = el('div', 'flex items-center gap-1.5');
+  zoomNav.append(zoomOutBtn, zoomSelect, zoomInBtn);
+
   const pager = el(
     'div',
-    'flex items-center justify-center gap-3 border-t border-gray-700 px-4 py-2'
+    'flex flex-shrink-0 items-center justify-between gap-3 border-t border-gray-700 px-4 py-2'
   );
-  pager.append(prevButton, pagerLabel, nextButton);
+  pager.append(pageNav, zoomNav);
   previewCol.append(previewHeader, stage, pager);
 
   const body = el('div', 'flex min-h-0 flex-1 overflow-hidden');
@@ -619,7 +741,7 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
 
   const footer = el(
     'div',
-    'flex items-center gap-3 border-t border-gray-700 px-5 py-3'
+    'flex flex-shrink-0 items-center gap-3 border-t border-gray-700 px-5 py-3'
   );
   footer.append(status, resetButton, systemButton, cancelButton, printButton);
   dialog.append(header, topBar, body, footer);
@@ -627,6 +749,8 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   // ------------------------------------------------------------------- State helpers
   let previewIndex = 0;
   let previewToken = 0;
+  let previewZoom: 'fit' | number = 'fit';
+  let lastFitRatio = 0.75;
   let busy = false;
   const pageSizes = new Map<number, { width: number; height: number }>();
 
@@ -652,7 +776,10 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     Math.min(999, Math.max(1, Math.floor(Number(copiesInput.value)) || 1));
 
   const customScalePct = (): number =>
-    Math.min(400, Math.max(10, Math.floor(Number(customScaleInput.value)) || 100));
+    Math.min(
+      400,
+      Math.max(10, Math.floor(Number(customScaleInput.value)) || 100)
+    );
 
   const pageSize = async (
     pageNumber: number
@@ -693,7 +820,12 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     paperSelect.disabled =
       busy || (handlingMode === 'scale' && choosePaperByPdfCtrl.input.checked);
     choosePaperByPdfCtrl.input.disabled = busy || handlingMode !== 'scale';
-    choosePaperByPdfCtrl.row.classList.toggle('opacity-50', handlingMode !== 'scale');
+    choosePaperByPdfCtrl.row.classList.toggle(
+      'opacity-50',
+      handlingMode !== 'scale'
+    );
+
+    propertiesButton.disabled = busy || printers.length === 0;
 
     panelScale.classList.toggle('hidden', handlingMode !== 'scale');
     panelMultiple.classList.toggle('hidden', handlingMode !== 'multiple');
@@ -702,8 +834,8 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     for (const btn of [btnScale, btnMultiple, btnBooklet]) {
       const active = btn.dataset.mode === handlingMode;
       btn.className = active
-        ? 'rounded-md border border-indigo-500 bg-indigo-600 px-2 py-1.5 text-[11px] font-medium text-white transition-colors'
-        : 'rounded-md border border-gray-600 bg-gray-800 px-2 py-1.5 text-[11px] font-medium text-gray-300 transition-colors hover:bg-gray-700';
+        ? 'whitespace-nowrap rounded-md border border-indigo-500 bg-indigo-600 px-2 py-1.5 text-[11px] font-medium text-white transition-colors'
+        : 'whitespace-nowrap rounded-md border border-gray-600 bg-gray-800 px-2 py-1.5 text-[11px] font-medium text-gray-300 transition-colors hover:bg-gray-700';
     }
   };
 
@@ -714,7 +846,21 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     void updatePreview();
   };
 
-  // Render helper for composite sheets (used by both Live Preview and Raster Print fallback)
+  const stepPreviewZoom = (dir: -1 | 1): void => {
+    const current =
+      previewZoom === 'fit' ? lastFitRatio : previewZoom;
+    if (dir > 0) {
+      const next = ZOOM_STEPS.find((z) => z > current + 0.01);
+      previewZoom = next ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+    } else {
+      const reversed = [...ZOOM_STEPS].reverse();
+      const next = reversed.find((z) => z < current - 0.01);
+      previewZoom = next ?? 'fit';
+    }
+    zoomSelect.value = previewZoom === 'fit' ? 'fit' : String(previewZoom);
+    void updatePreview();
+  };
+
   const buildCompositeSheetCanvas = async (
     targetDoc: Document,
     sheetW: number,
@@ -880,8 +1026,14 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
       const cells = gridSpec.assignments[previewIndex] ?? [];
       const margin = PRINTER_MARGIN_PT;
       const gap = 8;
-      const usableW = Math.max(36, sheetW - margin * 2 - gap * (gridSpec.cols - 1));
-      const usableH = Math.max(36, sheetH - margin * 2 - gap * (gridSpec.rows - 1));
+      const usableW = Math.max(
+        36,
+        sheetW - margin * 2 - gap * (gridSpec.cols - 1)
+      );
+      const usableH = Math.max(
+        36,
+        sheetH - margin * 2 - gap * (gridSpec.rows - 1)
+      );
       const cellW = usableW / gridSpec.cols;
       const cellH = usableH / gridSpec.rows;
       for (let idx = 0; idx < cells.length; idx++) {
@@ -985,27 +1137,35 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
       `${ds('printDocSize')}: ${ptsToMm(refDocSize.width)}×${ptsToMm(refDocSize.height)} mm · ` +
       `${ds('printPaperSizeLabel')}: ${ptsToMm(sheetW)}×${ptsToMm(sheetH)} mm`;
 
+    // Stage has a fixed flex size with overflow-auto, so clientWidth/Height stay constant across pages.
+    const stageW = stage.clientWidth > 64 ? stage.clientWidth : 440;
+    const stageH = stage.clientHeight > 64 ? stage.clientHeight : 520;
+    const baseFitScale = Math.max(
+      0.1,
+      Math.min((stageW - 36) / sheetW, (stageH - 36) / sheetH)
+    );
+    lastFitRatio = baseFitScale / (96 / 72);
+    const displayScale =
+      previewZoom === 'fit' ? baseFitScale : (96 / 72) * previewZoom;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const renderScale = Math.min(
+      3.5,
+      Math.max(PREVIEW_SCALE, displayScale * dpr)
+    );
+
     const sheetCanvas = await buildCompositeSheetCanvas(
       document,
       sheetW,
       sheetH,
-      PREVIEW_SCALE,
+      renderScale,
       placements,
       handlingMode === 'booklet',
       token
     );
     if (!sheetCanvas || token !== previewToken) return;
 
-    const available = stage.getBoundingClientRect();
-    const sheetScale = Math.max(
-      0.1,
-      Math.min(
-        (available.width - 32) / sheetW,
-        (available.height - 32) / sheetH
-      )
-    );
-    paper.style.width = `${sheetW * sheetScale}px`;
-    paper.style.height = `${sheetH * sheetScale}px`;
+    paper.style.width = `${sheetW * displayScale}px`;
+    paper.style.height = `${sheetH * displayScale}px`;
     sheetCanvas.style.width = '100%';
     sheetCanvas.style.height = '100%';
     sheetCanvas.style.display = 'block';
@@ -1025,6 +1185,7 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     status.classList.remove('text-red-400');
     for (const control of [
       printerSelect,
+      propertiesButton,
       copiesInput,
       collateCtrl.input,
       grayscaleCtrl.input,
@@ -1056,6 +1217,9 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
       paperSelect,
       orientationSelect,
       printWhatSelect,
+      zoomSelect,
+      zoomInBtn,
+      zoomOutBtn,
       resetButton,
       systemButton,
     ]) {
@@ -1178,7 +1342,6 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
         }
       }
 
-      // Raster path (Print as image checked, or fallback for encrypted PDFs)
       const dpi = await rasterDpi(pages);
       const dpiScale = dpi / 72;
       const autoRotate = autoRotateCtrl.input.checked;
@@ -1208,8 +1371,14 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
         );
         const margin = PRINTER_MARGIN_PT;
         const gap = 8;
-        const usableW = Math.max(36, sheetW - margin * 2 - gap * (grid.cols - 1));
-        const usableH = Math.max(36, sheetH - margin * 2 - gap * (grid.rows - 1));
+        const usableW = Math.max(
+          36,
+          sheetW - margin * 2 - gap * (grid.cols - 1)
+        );
+        const usableH = Math.max(
+          36,
+          sheetH - margin * 2 - gap * (grid.rows - 1)
+        );
         const cellW = usableW / grid.cols;
         const cellH = usableH / grid.rows;
         for (const cells of grid.assignments) {
@@ -1414,6 +1583,11 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     void updatePreview();
   };
 
+  propertiesButton.addEventListener('click', () => {
+    if (busy || !printerSelect.value) return;
+    void bridge.openPrinterProperties?.(printerSelect.value);
+  });
+
   for (const r of [rangeCurrent.input, rangeAll.input, rangeCustom.input]) {
     r.addEventListener('change', () => {
       syncControlStates();
@@ -1463,6 +1637,23 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
   btnMultiple.addEventListener('click', () => syncHandlingMode('multiple'));
   btnBooklet.addEventListener('click', () => syncHandlingMode('booklet'));
 
+  zoomSelect.addEventListener('change', () => {
+    previewZoom =
+      zoomSelect.value === 'fit' ? 'fit' : Number(zoomSelect.value) || 1;
+    refresh();
+  });
+  zoomOutBtn.addEventListener('click', () => stepPreviewZoom(-1));
+  zoomInBtn.addEventListener('click', () => stepPreviewZoom(1));
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      stepPreviewZoom(e.deltaY < 0 ? 1 : -1);
+    },
+    { passive: false }
+  );
+
   resetButton.addEventListener('click', () => {
     if (busy) return;
     copiesInput.value = '1';
@@ -1487,6 +1678,8 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
     paperSelect.value = 'A4';
     orientationSelect.value = 'auto';
     printWhatSelect.value = 'documentAndAnnots';
+    previewZoom = 'fit';
+    zoomSelect.value = 'fit';
     syncHandlingMode('scale');
   });
 

@@ -93,6 +93,10 @@ const bridge = {
     return ipcRenderer.invoke(IPC_CHANNELS.LIST_PRINTERS);
   },
 
+  openPrinterProperties: (deviceName: string): Promise<boolean> => {
+    return ipcRenderer.invoke(IPC_CHANNELS.OPEN_PRINTER_PROPERTIES, deviceName);
+  },
+
   // Prints the page as it currently renders for print media, without
   // showing the OS print dialog.
   print: (request: PrintRequest): Promise<PrintResult> => {
