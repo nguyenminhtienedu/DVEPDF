@@ -176,10 +176,10 @@ jobs:
             existing_body=$(gh release view "$TAG" --repo "$RELEASE_REPO" --json body --jq '.body // ""')
             cleaned_body=$(printf '%s\n' "$existing_body" | awk '/^(\*\*SHA-256\*\*|#{1,3}[[:space:]]*SHA-256)/{exit} {print}')
             {
-              if [ -n "$(printf '%s' "$cleaned_body" | tr -d '[:space:]')" ]; then
-                printf '%s\n\n' "$cleaned_body"
-              elif [ -n "$changelog" ]; then
+              if [ -n "$(printf '%s' "$changelog" | tr -d '[:space:]')" ]; then
                 printf '## DVE-PDF %s\n\n%s\n\n' "$TAG" "$changelog"
+              elif [ -n "$(printf '%s' "$cleaned_body" | tr -d '[:space:]')" ]; then
+                printf '%s\n\n' "$cleaned_body"
               else
                 printf '## DVE-PDF %s\n\n' "$TAG"
               fi
