@@ -37,7 +37,7 @@ jobs:
             os: windows-latest
             targets: --win nsis portable --x64
           - name: macOS
-            os: macos-14
+            os: macos-latest
             targets: --mac dmg --x64 --arm64
           - name: Linux
             os: ubuntu-22.04
@@ -107,9 +107,9 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish to Public Releases Repo
+    name: Publish GitHub Release
     needs: build
-    if: ${{ always() && !cancelled() && (github.event_name == 'push' || inputs.upload) && (needs.build.result == 'success' || needs.build.result == 'failure') }}
+    if: ${{ always() && (github.event_name == 'push' || inputs.upload) }}
     runs-on: ubuntu-22.04
     steps:
       - name: Check out source repo for changelog
