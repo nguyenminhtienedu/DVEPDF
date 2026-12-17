@@ -45,6 +45,16 @@ function syncPositionControlsVisibility(): void {
     ?.classList.toggle('hidden', isCustom);
 }
 
+function syncColorHexLabel(): void {
+  const colorInput = document.getElementById(
+    'text-color'
+  ) as HTMLInputElement | null;
+  const hexSpan = document.getElementById('text-color-hex');
+  if (colorInput && hexSpan) {
+    hexSpan.textContent = (colorInput.value || '#000000').toUpperCase();
+  }
+}
+
 const pageState: PageState = {
   file: null,
   pdfDoc: null,
@@ -105,6 +115,19 @@ function initializePage() {
     });
   }
 
+  const previewSection = document.getElementById('page-numbers-preview');
+  if (previewSection) {
+    previewSection.addEventListener('dragover', (e) => {
+      e.preventDefault();
+    });
+    previewSection.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer?.files.length) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+  }
+
   if (backBtn) {
     backBtn.addEventListener('click', () => {
       window.location.href = import.meta.env.BASE_URL;
@@ -152,6 +175,7 @@ function initializePage() {
     if (!el) continue;
     const onChange = () => {
       if (id === 'position') syncPositionControlsVisibility();
+      if (id === 'text-color') syncColorHexLabel();
       redrawPreviewOverlay();
     };
     el.addEventListener('input', onChange);
@@ -219,6 +243,7 @@ function initializePage() {
     previewCanvas.addEventListener('pointercancel', endDrag);
   }
   syncPositionControlsVisibility();
+  syncColorHexLabel();
 }
 
 function getCurrentOptions(): PageNumberOptions & { colorHex: string } {
@@ -378,6 +403,7 @@ async function handleFiles(files: FileList) {
     }
 
     updateFileDisplay();
+    document.getElementById('drop-zone')?.classList.add('hidden');
     document.getElementById('options-panel')?.classList.remove('hidden');
     document.getElementById('page-numbers-preview')?.classList.remove('hidden');
     syncPositionControlsVisibility();
@@ -553,12 +579,27 @@ function updateFileDisplay() {
 
   infoContainer.append(nameSpan, metaSpan);
 
+  const switchBtn = document.createElement('button');
+  switchBtn.type = 'button';
+  switchBtn.className =
+    'ml-3 text-xs font-medium text-indigo-400 hover:underline flex-shrink-0';
+  switchBtn.textContent = 'Đổi tệp';
+  switchBtn.addEventListener('click', () => {
+    const fileInput = document.getElementById(
+      'file-input'
+    ) as HTMLInputElement | null;
+    if (fileInput) {
+      fileInput.value = '';
+      fileInput.click();
+    }
+  });
+
   const removeBtn = document.createElement('button');
   removeBtn.className = 'ml-4 text-red-400 hover:text-red-300 flex-shrink-0';
   removeBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
   removeBtn.onclick = resetState;
 
-  fileDiv.append(infoContainer, removeBtn);
+  fileDiv.append(infoContainer, switchBtn, removeBtn);
   fileDisplayArea.appendChild(fileDiv);
   createIcons({ icons });
 }
@@ -576,6 +617,7 @@ function resetState() {
 
   const fileDisplayArea = document.getElementById('file-display-area');
   if (fileDisplayArea) fileDisplayArea.innerHTML = '';
+  document.getElementById('drop-zone')?.classList.remove('hidden');
   document.getElementById('options-panel')?.classList.add('hidden');
   document.getElementById('page-numbers-preview')?.classList.add('hidden');
   const fileInput = document.getElementById('file-input') as HTMLInputElement;
