@@ -11,7 +11,7 @@ const RESULT = {
   current: '1.0.5',
   latest: '1.0.6',
   newer: true,
-  url: 'https://github.com/nguyenminhtienedu/DVEPDF/releases/tag/1.0.6',
+  url: 'https://github.com/nguyenminhtienedu/DVEPDF-releases/releases/tag/1.0.6',
   notes: '- Sửa lỗi in\n- Hỗ trợ ghép ảnh',
 };
 

@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nguyenminhtienedu/DVEPDF/releases/latest"><img src="https://img.shields.io/github/v/release/nguyenminhtienedu/DVEPDF?label=Phi%C3%AAn%20b%E1%BA%A3n&color=0b79f7" alt="Phiên bản"></a>
-  <a href="https://github.com/nguyenminhtienedu/DVEPDF/releases"><img src="https://img.shields.io/github/downloads/nguyenminhtienedu/DVEPDF/total?label=L%C6%B0%E1%BB%A3t%20t%E1%BA%A3i&color=0b79f7" alt="Lượt tải"></a>
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF-releases/releases/latest"><img src="https://img.shields.io/github/v/release/nguyenminhtienedu/DVEPDF-releases?label=Phi%C3%AAn%20b%E1%BA%A3n&color=0b79f7" alt="Phiên bản"></a>
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF-releases/releases"><img src="https://img.shields.io/github/downloads/nguyenminhtienedu/DVEPDF-releases/total?label=L%C6%B0%E1%BB%A3t%20t%E1%BA%A3i&color=0b79f7" alt="Lượt tải"></a>
   <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0b79f7" alt="Windows | macOS | Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Gi%E1%BA%A5y%20ph%C3%A9p-AGPL--3.0-0b79f7" alt="AGPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/nguyenminhtienedu/DVEPDF/releases/latest"><b>⬇ Tải DVE-PDF</b></a>
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF-releases/releases/latest"><b>⬇ Tải DVE-PDF</b></a>
   &nbsp;·&nbsp;
   <a href="#tính-năng-nổi-bật">Tính năng</a>
   &nbsp;·&nbsp;
@@ -25,7 +25,7 @@
   &nbsp;·&nbsp;
   <a href="#build-từ-mã-nguồn">Build từ mã nguồn</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/nguyenminhtienedu/DVEPDF/issues">Báo lỗi</a>
+  <a href="https://github.com/nguyenminhtienedu/DVEPDF-releases/issues">Báo lỗi</a>
 </p>
 
 ## Tính năng nổi bật
@@ -56,7 +56,7 @@
 
 ## Cài đặt
 
-Tải bản phát hành mới nhất tại trang [**Releases**](https://github.com/nguyenminhtienedu/DVEPDF/releases/latest):
+Tải bản phát hành mới nhất tại trang [**Releases**](https://github.com/nguyenminhtienedu/DVEPDF-releases/releases/latest):
 
 | Hệ điều hành                  | Tên tệp                                                            | Ghi chú                                                                                              |
 | ----------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |

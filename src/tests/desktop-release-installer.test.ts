@@ -4,7 +4,8 @@ import {
   findInstaller,
 } from '../../desktop/src/release-installer';
 
-const PREFIX = 'https://github.com/nguyenminhtienedu/DVEPDF/releases/download/';
+const PREFIX =
+  'https://github.com/nguyenminhtienedu/DVEPDF-releases/releases/download/';
 const HASH = 'a'.repeat(64);
 const setup = (extra: Record<string, unknown> = {}) => ({
   name: 'DVE-PDF-1.0.6-Windows-x64-Setup.exe',

@@ -1,6 +1,7 @@
 # Builds DVE-PDF installers for Windows, macOS, and Linux from a version tag
-# (e.g. v1.0.1) or manual dispatch, then attaches them + SHA-256 checksums
-# to the corresponding GitHub Release so in-app auto-update picks them up.
+# (e.g. v1.0.2) or manual dispatch, then publishes binaries + changelog + SHA-256
+# checksums to the dedicated public repository `nguyenminhtienedu/DVEPDF-releases`
+# so the source repository can stay Private while in-app auto-update stays public.
 name: DVE-PDF Desktop Release (Windows, macOS, Linux)
 
 on:
@@ -13,13 +14,14 @@ on:
         description: Release tag or ref to build (e.g. v1.0.1)
         required: true
         default: 'v1.0.1'
+      notes:
+        description: Ghi chú cập nhật hiển thị cho người dùng (bỏ trống sẽ lấy theo commit)
+        required: false
+        default: ''
       upload:
-        description: Publish artifacts to the GitHub Release
+        description: Publish artifacts to public DVEPDF-releases repo
         type: boolean
         default: true
-
-permissions:
-  contents: write
 
 jobs:
   build:
@@ -103,23 +105,36 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish GitHub Release
+    name: Publish to Public Releases Repo
     needs: build
     if: ${{ always() && !cancelled() && (github.event_name == 'push' || inputs.upload) && (needs.build.result == 'success' || needs.build.result == 'failure') }}
     runs-on: ubuntu-22.04
     steps:
+      - name: Check out source repo for changelog
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
       - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
 
-      - name: Upload assets and checksums to GitHub Release
+      - name: Publish release to nguyenminhtienedu/DVEPDF-releases
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASE_REPO: nguyenminhtienedu/DVEPDF-releases
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          CUSTOM_NOTES: ${{ github.event_name == 'workflow_dispatch' && inputs.notes || '' }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Missing secret RELEASES_TOKEN. Create a Fine-grained Personal Access Token with Contents: Read and write on $RELEASE_REPO and add it to repository secrets as RELEASES_TOKEN."
+            exit 1
+          fi
+
           cd artifacts
           shopt -s nullglob
           assets=(DVE-PDF-*.exe DVE-PDF-*.dmg DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
@@ -136,23 +151,42 @@ jobs:
             done
           } > "$sha_block"
 
-          notes_file=$(mktemp)
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
-            existing_body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""')
+          changelog=""
+          if [ -n "$(printf '%s' "$CUSTOM_NOTES" | tr -d '[:space:]')" ]; then
+            changelog="$CUSTOM_NOTES"
           else
-            gh release create "$TAG" "${assets[@]}" --title "DVE-PDF $TAG" --generate-notes --repo "$GITHUB_REPOSITORY"
-            existing_body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""')
+            prev_tag=$(git -C .. describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+            if [ -n "$prev_tag" ]; then
+              changelog=$(git -C .. log "${prev_tag}..HEAD" --pretty=format:"- %s" | head -n 20)
+            else
+              changelog=$(git -C .. log -n 10 --pretty=format:"- %s")
+            fi
           fi
 
-          # Strip any previous SHA-256 block while keeping human/generated changelog notes.
-          cleaned_body=$(printf '%s\n' "$existing_body" | awk '/^(\*\*SHA-256\*\*|#{1,3}[[:space:]]*SHA-256)/{exit} {print}')
-          {
-            if [ -n "$(printf '%s' "$cleaned_body" | tr -d '[:space:]')" ]; then
-              printf '%s\n\n' "$cleaned_body"
-            else
-              printf '## DVE-PDF %s\n\n' "$TAG"
-            fi
-            cat "$sha_block"
-          } > "$notes_file"
-          gh release edit "$TAG" --notes-file "$notes_file" --repo "$GITHUB_REPOSITORY"
+          notes_file=$(mktemp)
+          if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber --repo "$RELEASE_REPO"
+            existing_body=$(gh release view "$TAG" --repo "$RELEASE_REPO" --json body --jq '.body // ""')
+            cleaned_body=$(printf '%s\n' "$existing_body" | awk '/^(\*\*SHA-256\*\*|#{1,3}[[:space:]]*SHA-256)/{exit} {print}')
+            {
+              if [ -n "$(printf '%s' "$cleaned_body" | tr -d '[:space:]')" ]; then
+                printf '%s\n\n' "$cleaned_body"
+              elif [ -n "$changelog" ]; then
+                printf '## DVE-PDF %s\n\n%s\n\n' "$TAG" "$changelog"
+              else
+                printf '## DVE-PDF %s\n\n' "$TAG"
+              fi
+              cat "$sha_block"
+            } > "$notes_file"
+            gh release edit "$TAG" --notes-file "$notes_file" --repo "$RELEASE_REPO"
+          else
+            {
+              if [ -n "$changelog" ]; then
+                printf '## DVE-PDF %s\n\n%s\n\n' "$TAG" "$changelog"
+              else
+                printf '## DVE-PDF %s\n\n' "$TAG"
+              fi
+              cat "$sha_block"
+            } > "$notes_file"
+            gh release create "$TAG" "${assets[@]}" --title "DVE-PDF $TAG" --notes-file "$notes_file" --repo "$RELEASE_REPO"
+          fi
