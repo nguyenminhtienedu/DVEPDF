@@ -114,6 +114,8 @@ export type UpdateCheckResult =
       url: string;
       /** The app can download and run the new installer itself. */
       canInstall?: boolean;
+      /** Human-readable release notes trimmed of SHA-256 checksums. */
+      notes?: string;
     }
   | { ok: false; current: string; error: 'network' | 'no-release' };
 
@@ -164,6 +166,7 @@ export const IPC_CHANNELS = {
   REGISTER_PICKED_FILE: 'bento:register-picked-file',
   OPEN_IN_NEW_WINDOW: 'bento:open-in-new-window',
   CHECK_UPDATE: 'bento:check-update',
+  TRIGGER_UPDATE_CHECK: 'bento:trigger-update-check',
   INSTALL_UPDATE: 'bento:install-update',
   UPDATE_PROGRESS: 'bento:update-progress',
   DOWNLOAD_SAVED: 'bento:download-saved',

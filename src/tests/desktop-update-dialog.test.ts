@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   autoUpdateEnabled,
+  runInteractiveUpdateCheck,
   setAutoUpdate,
   showUpdateDialog,
+  showUpdateToast,
 } from '../js/desktop/update-check';
 
 const RESULT = {
@@ -10,9 +12,11 @@ const RESULT = {
   latest: '1.0.6',
   newer: true,
   url: 'https://github.com/nguyenminhtienedu/DVEPDF/releases/tag/1.0.6',
+  notes: '- Sửa lỗi in\n- Hỗ trợ ghép ảnh',
 };
 
 const dialog = () => document.getElementById('desktop-update-dialog');
+const toast = () => document.getElementById('desktop-update-toast');
 
 describe('desktop update dialog', () => {
   beforeEach(() => {
@@ -80,5 +84,37 @@ describe('desktop update dialog', () => {
     expect(autoUpdateEnabled()).toBe(false);
     setAutoUpdate(true);
     expect(autoUpdateEnabled()).toBe(true);
+  });
+
+  it('shows compact corner update toast with release notes and installs directly', async () => {
+    let resolveInstall: (v: { ok: true }) => void = () => {};
+    const installUpdate = vi.fn(
+      () => new Promise<{ ok: true }>((r) => (resolveInstall = r))
+    );
+    window.bentoDesktop = {
+      checkForUpdate: vi.fn(async () => ({ ok: true, ...RESULT })),
+      installUpdate,
+      onUpdateProgress: () => () => {},
+    } as unknown as NonNullable<typeof window.bentoDesktop>;
+
+    showUpdateToast({ ...RESULT, canInstall: true });
+    expect(toast()).not.toBeNull();
+    expect(toast()!.textContent).toContain('1.0.5 → 1.0.6');
+    expect(toast()!.textContent).toContain('Sửa lỗi in');
+    expect(toast()!.textContent).toContain('Hỗ trợ ghép ảnh');
+
+    toast()!.querySelector<HTMLButtonElement>('.desktop-update-primary')!.click();
+    await vi.waitFor(() => expect(installUpdate).toHaveBeenCalled());
+    resolveInstall({ ok: true });
+  });
+
+  it('checks in-place and opens toast when a newer version is found', async () => {
+    window.bentoDesktop = {
+      checkForUpdate: vi.fn(async () => ({ ok: true, ...RESULT })),
+    } as unknown as NonNullable<typeof window.bentoDesktop>;
+
+    await runInteractiveUpdateCheck();
+    expect(toast()).not.toBeNull();
+    expect(toast()!.textContent).toContain('1.0.6');
   });
 });

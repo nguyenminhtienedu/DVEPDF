@@ -18,7 +18,11 @@ import { registerAppScheme, setupAppProtocol } from './protocol.js';
 import { ModulesManager } from './modules-manager.js';
 import { fill, setUiLanguage, ui } from './ui-strings.js';
 import { isNewerVersion } from './version.js';
-import { findInstaller, type ReleaseInstaller } from './release-installer.js';
+import {
+  extractReleaseNotes,
+  findInstaller,
+  type ReleaseInstaller,
+} from './release-installer.js';
 import {
   IPC_CHANNELS,
   PRINT_DUPLEX_MODES,
@@ -826,6 +830,7 @@ ipcMain.handle(
           : RELEASES_PAGE;
       const latest = release.tag_name.replace(/^v/i, '');
       const newer = isNewerVersion(latest, current);
+      const notes = extractReleaseNotes(release.body);
       pendingInstaller =
         newer && canSelfUpdate()
           ? findInstaller(release, `${RELEASES_PAGE}/download/`, process.arch)
@@ -837,6 +842,7 @@ ipcMain.handle(
         newer,
         url,
         canInstall: pendingInstaller !== null,
+        notes,
       };
     } catch (e) {
       console.warn('[Main] Update check failed:', e);
@@ -1348,7 +1354,7 @@ function buildMenu(): void {
         {
           label: text.checkForUpdates,
           click: () => {
-            activeWindow?.loadURL(`${APP_ORIGIN}/cit-about.html?checkUpdate=1`);
+            activeWindow?.webContents.send(IPC_CHANNELS.TRIGGER_UPDATE_CHECK);
           },
         },
       ],

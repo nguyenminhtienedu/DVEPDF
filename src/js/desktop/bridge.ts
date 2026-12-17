@@ -53,6 +53,8 @@ export type UpdateCheckResult =
       url: string;
       /** The app can download and run the new installer itself. */
       canInstall?: boolean;
+      /** Human-readable release notes trimmed of SHA-256 checksums. */
+      notes?: string;
     }
   | { ok: false; current: string; error: 'network' | 'no-release' };
 
@@ -130,6 +132,7 @@ interface DesktopBridge {
   registerPickedFile(file: File): Promise<OpenedFile | null>;
   openInNewWindow(path: string): Promise<boolean>;
   checkForUpdate(): Promise<UpdateCheckResult>;
+  onCheckUpdateRequested?(cb: () => void): () => void;
   /** Downloads, checks and runs the new installer, then the app quits. */
   installUpdate?(): Promise<
     | { ok: true }

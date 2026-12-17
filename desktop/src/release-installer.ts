@@ -74,3 +74,25 @@ export function findInstaller(
     sha256,
   };
 }
+
+const SHA_SECTION = /^(?:\*\*SHA-256\*\*|#{1,3}\s*SHA-256\b)/im;
+const LEADING_TITLE = /^#{1,3}\s+DVE-PDF\b[^\n]*\n*/i;
+const MAX_NOTES_LENGTH = 1500;
+
+/**
+ * Extracts readable changelog text from GitHub release notes, stripping the
+ * trailing SHA-256 checksum block and redundant title line.
+ */
+export function extractReleaseNotes(body: unknown): string {
+  if (typeof body !== 'string') return '';
+  let text = body.replace(/\r\n/g, '\n');
+  const shaMatch = SHA_SECTION.exec(text);
+  if (shaMatch) {
+    text = text.slice(0, shaMatch.index);
+  }
+  text = text.replace(LEADING_TITLE, '').trim();
+  if (text.length > MAX_NOTES_LENGTH) {
+    text = `${text.slice(0, MAX_NOTES_LENGTH - 1).trimEnd()}…`;
+  }
+  return text;
+}

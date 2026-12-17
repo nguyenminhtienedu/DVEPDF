@@ -22,7 +22,10 @@ import {
   initTheme,
   toggleTheme,
 } from './theme.js';
-import { initUpdateBanner } from './update-check.js';
+import {
+  initUpdateBanner,
+  runInteractiveUpdateCheck,
+} from './update-check.js';
 import { initIconFamily } from './icons.js';
 import { initToolWorkspace } from './workspace.js';
 import {
@@ -482,6 +485,8 @@ export function initDesktopShell(options: ShellOptions): void {
       findTool();
     }
   });
+
+  getBridge()?.onCheckUpdateRequested?.(() => void runInteractiveUpdateCheck());
 
   void initUpdateBanner();
 

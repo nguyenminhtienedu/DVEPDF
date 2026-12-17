@@ -125,10 +125,8 @@ jobs:
           assets=(DVE-PDF-*.exe DVE-PDF-*.dmg DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
           test "${#assets[@]}" -gt 0
 
-          notes_file=$(mktemp)
+          sha_block=$(mktemp)
           {
-            echo "## DVE-PDF $TAG"
-            echo ""
             echo "**SHA-256**"
             for sumfile in SHA256SUMS-*.txt; do
               while read -r hash fname; do
@@ -136,11 +134,25 @@ jobs:
                 [ -n "$hash" ] && [ -n "$fname" ] && echo "- \`$fname\`: \`$hash\`"
               done < "$sumfile"
             done
-          } > "$notes_file"
+          } > "$sha_block"
 
+          notes_file=$(mktemp)
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$TAG" --notes-file "$notes_file" --repo "$GITHUB_REPOSITORY"
+            existing_body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""')
           else
-            gh release create "$TAG" "${assets[@]}" --title "DVE-PDF $TAG" --notes-file "$notes_file" --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "${assets[@]}" --title "DVE-PDF $TAG" --generate-notes --repo "$GITHUB_REPOSITORY"
+            existing_body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""')
           fi
+
+          # Strip any previous SHA-256 block while keeping human/generated changelog notes.
+          cleaned_body=$(printf '%s\n' "$existing_body" | awk '/^(\*\*SHA-256\*\*|#{1,3}[[:space:]]*SHA-256)/{exit} {print}')
+          {
+            if [ -n "$(printf '%s' "$cleaned_body" | tr -d '[:space:]')" ]; then
+              printf '%s\n\n' "$cleaned_body"
+            else
+              printf '## DVE-PDF %s\n\n' "$TAG"
+            fi
+            cat "$sha_block"
+          } > "$notes_file"
+          gh release edit "$TAG" --notes-file "$notes_file" --repo "$GITHUB_REPOSITORY"

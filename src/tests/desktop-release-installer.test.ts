@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { findInstaller } from '../../desktop/src/release-installer';
+import {
+  extractReleaseNotes,
+  findInstaller,
+} from '../../desktop/src/release-installer';
 
 const PREFIX = 'https://github.com/nguyenminhtienedu/DVEPDF/releases/download/';
 const HASH = 'a'.repeat(64);
@@ -67,5 +70,27 @@ describe('findInstaller', () => {
     expect(
       findInstaller({ assets: [{ ...portable, digest: `sha256:${HASH}` }] }, PREFIX)
     ).toBe(null);
+  });
+});
+
+describe('extractReleaseNotes', () => {
+  it('strips leading title and trailing SHA-256 block while keeping changelog notes', () => {
+    const body = [
+      '## DVE-PDF v1.0.2',
+      '',
+      '- Thêm tính năng thu phóng xem trước khi in',
+      '- Sửa lỗi chọn ảnh trong Ghép PDF',
+      '',
+      '**SHA-256**',
+      '- `DVE-PDF-1.0.2-Windows-x64-Setup.exe`: `aaaa`',
+    ].join('\n');
+    expect(extractReleaseNotes(body)).toBe(
+      '- Thêm tính năng thu phóng xem trước khi in\n- Sửa lỗi chọn ảnh trong Ghép PDF'
+    );
+  });
+
+  it('returns empty string for missing or non-string bodies', () => {
+    expect(extractReleaseNotes(undefined)).toBe('');
+    expect(extractReleaseNotes('**SHA-256**\n- file: abc')).toBe('');
   });
 });

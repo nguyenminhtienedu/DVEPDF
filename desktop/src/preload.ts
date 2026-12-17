@@ -159,6 +159,14 @@ const bridge = {
     return ipcRenderer.invoke(IPC_CHANNELS.CHECK_UPDATE);
   },
 
+  onCheckUpdateRequested: (cb: () => void): (() => void) => {
+    const handler = () => cb();
+    ipcRenderer.on(IPC_CHANNELS.TRIGGER_UPDATE_CHECK, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.TRIGGER_UPDATE_CHECK, handler);
+    };
+  },
+
   // Downloads the installer the last check found, checks its hash, runs it
   // and quits. Answers only when it could not.
   installUpdate: (): Promise<InstallUpdateResult> => {

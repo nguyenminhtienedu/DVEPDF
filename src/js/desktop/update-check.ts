@@ -1,10 +1,9 @@
 /**
- * Automatic update check (desktop): at most once a day, asks GitHub for the
- * latest release. When it is newer, a dialog says so (at most once a day,
- * on whichever page is open) and the status bar keeps a link to it. The
- * dialog's main button downloads the installer, checks its hash, runs it and
- * restarts the app; the portable app gets the download page instead. Can be
- * turned off in Settings.
+ * Automatic update check (desktop): checks GitHub Releases periodically.
+ * When a newer version is available, a status bar badge and a compact corner
+ * popup appear with release notes and a one-click in-place "Update now"
+ * button. For Windows Setup installations, it downloads, verifies SHA-256,
+ * installs silently over the existing app, and restarts without uninstalling.
  */
 import { getStoredItem, setStoredItem } from '../utils/safe-storage.js';
 import { getBridge, type UpdateCheckResult } from './bridge.js';
@@ -12,11 +11,12 @@ import { ds } from './strings.js';
 
 const AUTO_KEY = 'cit:auto-update-check';
 const RESULT_KEY = 'cit:update-check';
-/** When the dialog may show again after "Later" or closing it. */
+/** When the popup may show again after "Later" or closing it. */
 const SNOOZE_KEY = 'cit:update-snoozed-until';
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const DIALOG_ID = 'desktop-update-dialog';
+const TOAST_ID = 'desktop-update-toast';
 
 type ShownResult = Omit<StoredResult, 'time'>;
 
@@ -28,6 +28,7 @@ interface StoredResult {
   newer: boolean;
   url: string;
   canInstall?: boolean;
+  notes?: string;
 }
 
 export function autoUpdateEnabled(): boolean {
@@ -38,7 +39,7 @@ export function setAutoUpdate(enabled: boolean): void {
   setStoredItem(AUTO_KEY, String(enabled));
 }
 
-/** Keeps a successful check, so the home page need not ask again today. */
+/** Keeps a successful check, so pages do not re-fetch within the interval. */
 export function rememberUpdateResult(result: UpdateCheckResult): void {
   if (result.ok === false) return;
   const stored: StoredResult = {
@@ -48,6 +49,7 @@ export function rememberUpdateResult(result: UpdateCheckResult): void {
     newer: result.newer,
     url: result.url,
     canInstall: result.canInstall,
+    notes: result.notes,
   };
   setStoredItem(RESULT_KEY, JSON.stringify(stored));
 }
@@ -68,7 +70,6 @@ function runningVersion(): string {
 /** The last result if it is still good, else a fresh one from GitHub. */
 async function latestResult(): Promise<StoredResult | null> {
   const stored = readStoredResult();
-  // A result from before an upgrade says nothing about this version.
   const fresh =
     stored &&
     stored.current === runningVersion() &&
@@ -98,9 +99,52 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function closeDialog(): void {
+function snoozePopup(): void {
   setStoredItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
+}
+
+function closeDialog(): void {
+  snoozePopup();
   document.getElementById(DIALOG_ID)?.remove();
+}
+
+function closeToast(snooze = false): void {
+  if (snooze) snoozePopup();
+  document.getElementById(TOAST_ID)?.remove();
+}
+
+/** Builds a safe changelog box from plain/markdown release lines using textContent only. */
+function renderNotesBox(notes?: string): HTMLElement | null {
+  const raw = notes?.trim();
+  if (!raw) return null;
+
+  const box = el('div', 'desktop-update-notes');
+  box.append(el('div', 'desktop-update-notes-title', ds('updateNotesTitle')));
+
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  let list: HTMLUListElement | null = null;
+
+  for (const line of lines) {
+    const bulletMatch = /^[-*•]\s+(.+)$/.exec(line);
+    if (bulletMatch) {
+      if (!list) {
+        list = el('ul', 'desktop-update-notes-list');
+        box.append(list);
+      }
+      list.append(el('li', '', bulletMatch[1].replace(/[`*]/g, '').trim()));
+    } else {
+      list = null;
+      const clean = line
+        .replace(/^#{1,4}\s+/, '')
+        .replace(/[`*]/g, '')
+        .trim();
+      if (clean) box.append(el('p', 'mb-1 last:mb-0', clean));
+    }
+  }
+  return box;
 }
 
 /** Download, check and run the installer; the app quits when it starts. */
@@ -108,7 +152,8 @@ async function install(
   result: ShownResult,
   actions: HTMLElement,
   status: HTMLElement,
-  bar: HTMLElement
+  bar: HTMLElement,
+  onDone?: () => void
 ): Promise<void> {
   const bridge = getBridge();
   if (!bridge?.installUpdate) return;
@@ -125,18 +170,15 @@ async function install(
     status.textContent = ds('updateInstalling', { pct: pct.toFixed(0) });
   });
   try {
-    // The main process keeps the installer of its last check only: ask
-    // again when the dialog came from an earlier session's result.
     await bridge.checkForUpdate();
     const outcome = await bridge.installUpdate();
-    // Narrowed on false: the project is not strict.
     if (outcome.ok !== false) {
       status.textContent = ds('updateRestarting');
       return;
     }
     if (outcome.error === 'manual') {
       window.open(result.url, '_blank', 'noopener');
-      closeDialog();
+      onDone?.();
       return;
     }
     status.classList.add('is-error');
@@ -156,8 +198,9 @@ async function install(
   }
 }
 
-/** PdfCraft-style notice: app, versions, What's new, Later, Update. */
+/** Full modal dialog (used when clicking status bar badge or About/Settings check). */
 export function showUpdateDialog(result: ShownResult): void {
+  closeToast(false);
   if (document.getElementById(DIALOG_ID)) return;
   const overlay = el('div', 'desktop-update-dialog');
   overlay.id = DIALOG_ID;
@@ -200,6 +243,7 @@ export function showUpdateDialog(result: ShownResult): void {
     'desktop-update-text',
     ds('updateText', { latest: result.latest })
   );
+  const notesBox = renderNotesBox(result.notes);
   const track = el('div', 'desktop-update-track hidden');
   const bar = el('div', 'desktop-update-bar');
   track.append(bar);
@@ -222,7 +266,7 @@ export function showUpdateDialog(result: ShownResult): void {
   );
   update.type = 'button';
   update.addEventListener('click', () => {
-    if (canInstall) void install(result, actions, status, bar);
+    if (canInstall) void install(result, actions, status, bar, closeDialog);
     else {
       window.open(result.url, '_blank', 'noopener');
       closeDialog();
@@ -231,7 +275,9 @@ export function showUpdateDialog(result: ShownResult): void {
   actions.append(later, update);
   foot.append(whatsNew, actions);
 
-  box.append(head, text, track, status, foot);
+  box.append(head, text);
+  if (notesBox) box.append(notesBox);
+  box.append(track, status, foot);
   overlay.append(box);
   overlay.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !update.disabled) closeDialog();
@@ -240,7 +286,159 @@ export function showUpdateDialog(result: ShownResult): void {
   update.focus();
 }
 
-/** Status bar, every page: "Version 1.0.6 available" beside the version. */
+/** Compact corner popup shown on startup or in-place menu check when a newer release exists. */
+export function showUpdateToast(result: ShownResult): void {
+  closeToast(false);
+  const toast = el('div', 'desktop-update-toast');
+  toast.id = TOAST_ID;
+  toast.dataset.noTranslate = '';
+  toast.setAttribute('role', 'dialog');
+  toast.setAttribute('aria-label', ds('updateToastTitle'));
+
+  const head = el('div', 'flex items-start gap-3');
+  const logo = el('img', 'h-9 w-9 flex-shrink-0 rounded-lg');
+  logo.src = `${import.meta.env.BASE_URL}images/dve-pdf-logo.png`;
+  logo.alt = '';
+  const meta = el('div', 'min-w-0 flex-1');
+  const titleRow = el('div', 'flex items-center gap-2');
+  titleRow.append(
+    el('span', 'text-sm font-semibold text-white', ds('updateToastTitle')),
+    el('span', 'desktop-update-badge', `v${result.latest}`)
+  );
+  meta.append(
+    titleRow,
+    el(
+      'p',
+      'mt-0.5 font-mono text-xs text-gray-400',
+      ds('updateVersions', { current: result.current, latest: result.latest })
+    )
+  );
+  const closeBtn = el('button', 'desktop-update-close');
+  closeBtn.type = 'button';
+  closeBtn.title = ds('updateClose');
+  closeBtn.setAttribute('aria-label', ds('updateClose'));
+  closeBtn.append(el('i', 'ph ph-x'));
+  closeBtn.addEventListener('click', () => closeToast(true));
+  head.append(logo, meta, closeBtn);
+
+  const notesBox = renderNotesBox(result.notes);
+  const track = el('div', 'desktop-update-track hidden');
+  const bar = el('div', 'desktop-update-bar');
+  track.append(bar);
+  const status = el('p', 'desktop-update-status hidden');
+
+  const foot = el(
+    'div',
+    'mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-700 pt-3'
+  );
+  const whatsNew = el(
+    'a',
+    'text-xs font-medium text-indigo-400 underline underline-offset-2 hover:text-indigo-300',
+    ds('updateWhatsNew')
+  );
+  whatsNew.href = result.url;
+  whatsNew.target = '_blank';
+  whatsNew.rel = 'noopener noreferrer';
+
+  const actions = el('div', 'flex items-center gap-2');
+  const later = el(
+    'button',
+    'rounded-md border border-gray-600 px-2.5 py-1 text-xs font-medium text-gray-200 hover:bg-gray-700 hover:text-white disabled:opacity-50',
+    ds('updateLater')
+  );
+  later.type = 'button';
+  later.addEventListener('click', () => closeToast(true));
+
+  const canInstall = !!result.canInstall && !!getBridge()?.installUpdate;
+  const primary = el(
+    'button',
+    'desktop-update-primary !px-3 !py-1 !text-xs',
+    ds(canInstall ? 'updateNow' : 'updateDownload')
+  );
+  primary.type = 'button';
+  primary.addEventListener('click', () => {
+    if (canInstall) {
+      void install(result, actions, status, bar, () => closeToast(false));
+    } else {
+      window.open(result.url, '_blank', 'noopener');
+      closeToast(false);
+    }
+  });
+  actions.append(later, primary);
+  foot.append(whatsNew, actions);
+
+  toast.append(head);
+  if (notesBox) toast.append(notesBox);
+  toast.append(track, status, foot);
+  document.body.append(toast);
+}
+
+/** Runs an in-place check right on the current page (called from Help -> Check for Updates). */
+export async function runInteractiveUpdateCheck(): Promise<void> {
+  const bridge = getBridge();
+  if (!bridge) return;
+
+  closeToast(false);
+  const toast = el('div', 'desktop-update-toast');
+  toast.id = TOAST_ID;
+  toast.dataset.noTranslate = '';
+
+  const row = el('div', 'flex items-center justify-between gap-3');
+  const info = el('div', 'flex min-w-0 flex-1 items-center gap-2.5');
+  const icon = el('i', 'ph ph-arrows-clockwise text-lg text-indigo-400');
+  const msg = el('span', 'text-xs font-medium text-gray-200', ds('updateChecking'));
+  info.append(icon, msg);
+  const closeBtn = el('button', 'desktop-update-close');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', ds('updateClose'));
+  closeBtn.append(el('i', 'ph ph-x'));
+  closeBtn.addEventListener('click', () => closeToast(false));
+  row.append(info, closeBtn);
+  toast.append(row);
+  document.body.append(toast);
+
+  const autoDismiss = () => {
+    setTimeout(() => {
+      if (document.getElementById(TOAST_ID) === toast) {
+        toast.remove();
+      }
+    }, 5000);
+  };
+
+  try {
+    const result = await bridge.checkForUpdate();
+    rememberUpdateResult(result);
+    if (result.ok && result.newer) {
+      showStatusLink({
+        current: result.current,
+        latest: result.latest,
+        newer: result.newer,
+        url: result.url,
+        canInstall: result.canInstall,
+        notes: result.notes,
+        time: Date.now(),
+      });
+      showUpdateToast(result);
+      return;
+    }
+    if (result.ok === false) {
+      icon.className = 'ph ph-warning-circle text-lg text-yellow-400';
+      msg.textContent = ds(
+        result.error === 'no-release' ? 'updateNoRelease' : 'updateFailed'
+      );
+    } else {
+      icon.className = 'ph ph-check-circle text-lg text-emerald-400';
+      msg.textContent = ds('updateLatest', { current: result.current });
+    }
+    autoDismiss();
+  } catch {
+    icon.className = 'ph ph-warning-circle text-lg text-yellow-400';
+    msg.textContent = ds('updateFailed');
+    autoDismiss();
+  }
+}
+
+/** Status bar, every page: "Version x.y.z available" beside the version. */
 function showStatusLink(result: StoredResult): void {
   const version = document.getElementById('app-version');
   if (!version || document.getElementById('desktop-update-status')) return;
@@ -252,10 +450,9 @@ function showStatusLink(result: StoredResult): void {
   link.rel = 'noopener noreferrer';
   link.title = ds('updateStatusHint', { current: result.current });
   link.dataset.noTranslate = '';
-  // Opens the dialog, which can install; the page is one click further.
   link.addEventListener('click', (e) => {
     e.preventDefault();
-    showUpdateDialog(result);
+    showUpdateToast(result);
   });
   const icon = document.createElement('i');
   icon.className = 'ph ph-arrow-circle-up';
@@ -266,8 +463,8 @@ function showStatusLink(result: StoredResult): void {
 }
 
 /**
- * When a newer release is out: the link in the status bar on every page and
- * the dialog, unless the user put it off in the last day.
+ * When a newer release is out: adds the status-bar link on every page and
+ * shows a compact corner popup unless snoozed for the day.
  */
 export async function initUpdateBanner(): Promise<void> {
   if (!autoUpdateEnabled()) return;
@@ -275,5 +472,5 @@ export async function initUpdateBanner(): Promise<void> {
   if (!result?.newer) return;
   showStatusLink(result);
   const snoozedUntil = Number(getStoredItem(SNOOZE_KEY)) || 0;
-  if (Date.now() >= snoozedUntil) showUpdateDialog(result);
+  if (Date.now() >= snoozedUntil) showUpdateToast(result);
 }
