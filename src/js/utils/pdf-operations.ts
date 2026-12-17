@@ -421,7 +421,8 @@ export type PageNumberPosition =
   | 'bottom-right'
   | 'top-center'
   | 'top-left'
-  | 'top-right';
+  | 'top-right'
+  | 'custom';
 export type PageNumberFormat = 'simple' | 'page_x_of_y';
 
 export interface PageNumberOptions {
@@ -435,6 +436,14 @@ export interface PageNumberOptions {
   endPage?: number;
   /** Number printed on `startPage` (default 1). */
   startNumber?: number;
+  /** Normalized horizontal center 0..1 when position === 'custom' (0 = left, 1 = right). */
+  customX?: number;
+  /** Normalized vertical center from top 0..1 when position === 'custom' (0 = top, 1 = bottom). */
+  customY?: number;
+  /** Fine horizontal offset in PDF points (+ right, - left) for preset positions. */
+  offsetXPt?: number;
+  /** Fine vertical offset in PDF points (+ up, - down) for preset positions. */
+  offsetYPt?: number;
 }
 
 export function resolvePageNumberRange(
@@ -497,7 +506,11 @@ export function computePageNumberPosition(
   yOffset: number,
   textWidth: number,
   textHeight: number,
-  position: PageNumberPosition
+  position: PageNumberPosition,
+  custom?: Pick<
+    PageNumberOptions,
+    'customX' | 'customY' | 'offsetXPt' | 'offsetYPt'
+  >
 ): { x: number; y: number } {
   const minMargin = 8;
   const maxMargin = 40;
@@ -519,6 +532,13 @@ export function computePageNumberPosition(
   let y = 0;
 
   switch (position) {
+    case 'custom': {
+      const cx = Math.min(1, Math.max(0, custom?.customX ?? 0.5));
+      const cy = Math.min(1, Math.max(0, custom?.customY ?? 0.95));
+      x = xOffset + width * cx - textWidth / 2;
+      y = yOffset + height * (1 - cy) - textHeight / 2;
+      break;
+    }
     case 'bottom-center':
       x =
         Math.max(
@@ -567,6 +587,11 @@ export function computePageNumberPosition(
       break;
   }
 
+  if (position !== 'custom') {
+    x += custom?.offsetXPt ?? 0;
+    y += custom?.offsetYPt ?? 0;
+  }
+
   x = Math.max(xOffset + 3, Math.min(xOffset + width - textWidth - 3, x));
   y = Math.max(yOffset + 3, Math.min(yOffset + height - textHeight - 3, y));
   return { x, y };
@@ -607,7 +632,13 @@ export async function addPageNumbers(
       yOffset,
       textWidth,
       textHeight,
-      options.position
+      options.position,
+      {
+        customX: options.customX,
+        customY: options.customY,
+        offsetXPt: options.offsetXPt,
+        offsetYPt: options.offsetYPt,
+      }
     );
 
     page.drawText(pageNumText, {

@@ -26,6 +26,24 @@ interface PageState {
 }
 
 const PREVIEW_MAX_WIDTH = 540;
+const MM_TO_PT = 72 / 25.4;
+
+function parseFiniteFloat(raw: string | undefined, fallback: number): number {
+  const n = Number.parseFloat(raw ?? '');
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function syncPositionControlsVisibility(): void {
+  const pos = (document.getElementById('position') as HTMLSelectElement | null)
+    ?.value;
+  const isCustom = pos === 'custom';
+  document
+    .getElementById('custom-position-controls')
+    ?.classList.toggle('hidden', !isCustom);
+  document
+    .getElementById('preset-offset-controls')
+    ?.classList.toggle('hidden', isCustom);
+}
 
 const pageState: PageState = {
   file: null,
@@ -124,13 +142,83 @@ function initializePage() {
     'start-page',
     'end-page',
     'start-number',
+    'offset-x-mm',
+    'offset-y-mm',
+    'custom-x-pct',
+    'custom-y-pct',
   ];
   for (const id of optionIds) {
     const el = document.getElementById(id);
     if (!el) continue;
-    el.addEventListener('input', () => redrawPreviewOverlay());
-    el.addEventListener('change', () => redrawPreviewOverlay());
+    const onChange = () => {
+      if (id === 'position') syncPositionControlsVisibility();
+      redrawPreviewOverlay();
+    };
+    el.addEventListener('input', onChange);
+    el.addEventListener('change', onChange);
   }
+
+  document.getElementById('reset-offset-btn')?.addEventListener('click', () => {
+    const ox = document.getElementById('offset-x-mm') as HTMLInputElement | null;
+    const oy = document.getElementById('offset-y-mm') as HTMLInputElement | null;
+    if (ox) ox.value = '0';
+    if (oy) oy.value = '0';
+    redrawPreviewOverlay();
+  });
+
+  document
+    .getElementById('reset-custom-pos-btn')
+    ?.addEventListener('click', () => {
+      const cx = document.getElementById('custom-x-pct') as HTMLInputElement | null;
+      const cy = document.getElementById('custom-y-pct') as HTMLInputElement | null;
+      if (cx) cx.value = '50';
+      if (cy) cy.value = '95';
+      redrawPreviewOverlay();
+    });
+
+  // Allow clicking/dragging directly on the preview canvas to set custom X/Y position.
+  const previewCanvas = document.getElementById(
+    'preview-pdf-canvas'
+  ) as HTMLCanvasElement | null;
+  if (previewCanvas) {
+    let dragging = false;
+    const applyPointer = (e: PointerEvent) => {
+      const rect = previewCanvas.getBoundingClientRect();
+      if (!(rect.width > 0 && rect.height > 0)) return;
+      const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+      const posSelect = document.getElementById(
+        'position'
+      ) as HTMLSelectElement | null;
+      const cxInput = document.getElementById(
+        'custom-x-pct'
+      ) as HTMLInputElement | null;
+      const cyInput = document.getElementById(
+        'custom-y-pct'
+      ) as HTMLInputElement | null;
+      if (posSelect) posSelect.value = 'custom';
+      if (cxInput) cxInput.value = (nx * 100).toFixed(1);
+      if (cyInput) cyInput.value = (ny * 100).toFixed(1);
+      syncPositionControlsVisibility();
+      redrawPreviewOverlay();
+    };
+    previewCanvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !pageState.basePageCanvas) return;
+      dragging = true;
+      previewCanvas.setPointerCapture?.(e.pointerId);
+      applyPointer(e);
+    });
+    previewCanvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      applyPointer(e);
+    });
+    const endDrag = () => {
+      dragging = false;
+    };
+    previewCanvas.addEventListener('pointerup', endDrag);
+    previewCanvas.addEventListener('pointercancel', endDrag);
+  }
+  syncPositionControlsVisibility();
 }
 
 function getCurrentOptions(): PageNumberOptions & { colorHex: string } {
@@ -178,6 +266,41 @@ function getCurrentOptions(): PageNumberOptions & { colorHex: string } {
     ? Math.max(0, rawStartNum)
     : 1;
 
+  const customX = Math.min(
+    1,
+    Math.max(
+      0,
+      parseFiniteFloat(
+        (document.getElementById('custom-x-pct') as HTMLInputElement | null)
+          ?.value,
+        50
+      ) / 100
+    )
+  );
+  const customY = Math.min(
+    1,
+    Math.max(
+      0,
+      parseFiniteFloat(
+        (document.getElementById('custom-y-pct') as HTMLInputElement | null)
+          ?.value,
+        95
+      ) / 100
+    )
+  );
+  const offsetXPt =
+    parseFiniteFloat(
+      (document.getElementById('offset-x-mm') as HTMLInputElement | null)
+        ?.value,
+      0
+    ) * MM_TO_PT;
+  const offsetYPt =
+    parseFiniteFloat(
+      (document.getElementById('offset-y-mm') as HTMLInputElement | null)
+        ?.value,
+      0
+    ) * MM_TO_PT;
+
   return {
     position,
     fontSize,
@@ -187,6 +310,10 @@ function getCurrentOptions(): PageNumberOptions & { colorHex: string } {
     startPage,
     endPage,
     startNumber,
+    customX,
+    customY,
+    offsetXPt,
+    offsetYPt,
   };
 }
 
@@ -253,6 +380,7 @@ async function handleFiles(files: FileList) {
     updateFileDisplay();
     document.getElementById('options-panel')?.classList.remove('hidden');
     document.getElementById('page-numbers-preview')?.classList.remove('hidden');
+    syncPositionControlsVisibility();
     await renderPreviewPage(1);
   } catch (error) {
     console.error(error);
@@ -366,7 +494,13 @@ function redrawPreviewOverlay(): void {
     0,
     textWidthPt,
     textHeightPt,
-    opts.position
+    opts.position,
+    {
+      customX: opts.customX,
+      customY: opts.customY,
+      offsetXPt: opts.offsetXPt,
+      offsetYPt: opts.offsetYPt,
+    }
   );
 
   const canvasX = x * scaleX;

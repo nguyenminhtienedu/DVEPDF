@@ -195,9 +195,13 @@
           >
             <canvas
               id="preview-pdf-canvas"
-              class="max-w-full h-auto shadow-lg rounded bg-white"
+              class="max-w-full h-auto shadow-lg rounded bg-white cursor-crosshair select-none"
+              title="Bấm hoặc kéo để đặt vị trí số trang tùy chọn"
             ></canvas>
           </div>
+          <p class="text-[11px] text-gray-400 text-center">
+            Mẹo: Bấm hoặc kéo trực tiếp lên trang xem trước để đặt nhanh vị trí tùy chọn.
+          </p>
         </div>
 
         <div id="options-panel" class="hidden mt-6 space-y-4">
@@ -218,6 +222,7 @@
                 <option value="top-center">Trên giữa</option>
                 <option value="top-left">Trên trái</option>
                 <option value="top-right">Trên phải</option>
+                <option value="custom">Tùy chọn (kéo / chấm trên trang)</option>
               </select>
             </div>
 
@@ -235,6 +240,118 @@
                 <option value="page_x_of_y">1 / 5, 2 / 5...</option>
               </select>
             </div>
+          </div>
+
+          <!-- Tinh chỉnh dịch lề cho 6 vị trí chuẩn -->
+          <div
+            id="preset-offset-controls"
+            class="rounded-xl border border-gray-700 bg-gray-900/50 p-3 space-y-2"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Tinh chỉnh vị trí theo lề (khi lề văn bản lệch)
+              </span>
+              <button
+                id="reset-offset-btn"
+                type="button"
+                class="text-xs text-indigo-400 hover:underline"
+              >
+                Đặt lại (0 mm)
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label
+                  for="offset-x-mm"
+                  class="block mb-1 text-xs font-medium text-gray-300"
+                  >Dịch ngang (mm)</label
+                >
+                <input
+                  type="number"
+                  id="offset-x-mm"
+                  value="0"
+                  min="-150"
+                  max="150"
+                  step="1"
+                  class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+              <div>
+                <label
+                  for="offset-y-mm"
+                  class="block mb-1 text-xs font-medium text-gray-300"
+                  >Dịch dọc (mm)</label
+                >
+                <input
+                  type="number"
+                  id="offset-y-mm"
+                  value="0"
+                  min="-150"
+                  max="150"
+                  step="1"
+                  class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+            </div>
+            <p class="text-[11px] text-gray-400">
+              Giá trị dương (+) dịch sang phải / lên trên; âm (-) dịch sang trái / xuống dưới.
+            </p>
+          </div>
+
+          <!-- Tọa độ tự do (khi chọn Vị trí tùy chọn hoặc chấm/kéo trên trang) -->
+          <div
+            id="custom-position-controls"
+            class="hidden rounded-xl border border-indigo-500/40 bg-gray-900/50 p-3 space-y-2"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Tọa độ tùy chọn trên trang
+              </span>
+              <button
+                id="reset-custom-pos-btn"
+                type="button"
+                class="text-xs text-indigo-400 hover:underline"
+              >
+                Mặc định (50% / 95%)
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label
+                  for="custom-x-pct"
+                  class="block mb-1 text-xs font-medium text-gray-300"
+                  >Vị trí ngang X (%)</label
+                >
+                <input
+                  type="number"
+                  id="custom-x-pct"
+                  value="50"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+              <div>
+                <label
+                  for="custom-y-pct"
+                  class="block mb-1 text-xs font-medium text-gray-300"
+                  >Vị trí dọc Y (% từ mép trên)</label
+                >
+                <input
+                  type="number"
+                  id="custom-y-pct"
+                  value="95"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  class="w-full bg-gray-700 border border-gray-600 text-white rounded-lg p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+            </div>
+            <p class="text-[11px] text-gray-400">
+              Bấm hoặc kéo trực tiếp trên ảnh xem trước phía trên để đặt chính xác vị trí số trang.
+            </p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
