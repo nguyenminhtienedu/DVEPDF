@@ -1,0 +1,146 @@
+# Builds DVE-PDF installers for Windows, macOS, and Linux from a version tag
+# (e.g. v1.0.1) or manual dispatch, then attaches them + SHA-256 checksums
+# to the corresponding GitHub Release so in-app auto-update picks them up.
+name: DVE-PDF Desktop Release (Windows, macOS, Linux)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag or ref to build (e.g. v1.0.1)
+        required: true
+        default: 'v1.0.0'
+      upload:
+        description: Publish artifacts to the GitHub Release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            targets: --win nsis portable --x64
+          - name: macOS
+            os: macos-14
+            targets: --mac dmg --x64 --arm64
+          - name: Linux
+            os: ubuntu-22.04
+            targets: --linux AppImage deb --x64
+
+    steps:
+      - name: Determine release tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "ref=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out ${{ steps.tag.outputs.ref }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          HUSKY: '0'
+
+      - name: Build desktop bundle
+        run: node scripts/build-desktop.mjs
+
+      - name: Package (${{ matrix.name }})
+        shell: bash
+        run: |
+          npx electron-builder ${{ matrix.targets }} --publish never \
+            '-c.mac.artifactName=${productName}-${version}-macOS-${arch}.${ext}' \
+            '-c.linux.artifactName=${productName}-${version}-Linux-${arch}.${ext}' \
+            '-c.linux.maintainer=Nguyễn Minh Tiến <nguyenminhtienedu@users.noreply.github.com>'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Generate SHA-256 checksums
+        id: files
+        shell: bash
+        run: |
+          cd release
+          shopt -s nullglob
+          files=(DVE-PDF-*-Windows-*.exe DVE-PDF-*-macOS-*.dmg DVE-PDF-*-Linux-*.AppImage DVE-PDF-*-Linux-*.deb)
+          test "${#files[@]}" -gt 0
+          if command -v sha256sum >/dev/null; then sum=sha256sum; else sum="shasum -a 256"; fi
+          $sum "${files[@]}" | tee "SHA256SUMS-${{ matrix.name }}.txt"
+          {
+            echo "list<<EOF"
+            for f in "${files[@]}" "SHA256SUMS-${{ matrix.name }}.txt"; do
+              echo "release/$f"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DVE-PDF-${{ steps.tag.outputs.ref }}-${{ matrix.name }}
+          path: ${{ steps.files.outputs.list }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: ${{ always() && !cancelled() && (github.event_name == 'push' || inputs.upload) && (needs.build.result == 'success' || needs.build.result == 'failure') }}
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Upload assets and checksums to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          cd artifacts
+          shopt -s nullglob
+          assets=(DVE-PDF-*.exe DVE-PDF-*.dmg DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
+          test "${#assets[@]}" -gt 0
+
+          notes_file=$(mktemp)
+          {
+            echo "## DVE-PDF $TAG"
+            echo ""
+            echo "**SHA-256**"
+            for sumfile in SHA256SUMS-*.txt; do
+              while read -r hash fname; do
+                fname="${fname#\*}"
+                [ -n "$hash" ] && [ -n "$fname" ] && echo "- \`$fname\`: \`$hash\`"
+              done < "$sumfile"
+            done
+          } > "$notes_file"
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file "$notes_file" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "${assets[@]}" --title "DVE-PDF $TAG" --notes-file "$notes_file" --repo "$GITHUB_REPOSITORY"
+          fi

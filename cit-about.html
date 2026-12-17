@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Giới thiệu DVE-PDF</title>
+    <meta
+      name="description"
+      content="DVE-PDF là ứng dụng ký duyệt, đóng dấu và thêm ý kiến trên tài liệu PDF chạy hoàn toàn trên máy tính, phát triển bởi Nguyễn Minh Tiến dựa trên BentoPDF."
+    />
+    <meta name="author" content="Nguyễn Minh Tiến" />
+    <meta name="robots" content="noindex, nofollow" />
+
+    <link href="/src/css/styles.css" rel="stylesheet" />
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/png" href="/images/dve-pdf-logo.png" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/images/favicon-192x192.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="512x512"
+      href="/images/favicon-512x512.png"
+    />
+  </head>
+
+  <body class="antialiased bg-gray-900">
+    {{> navbar }}
+
+    <main class="container mx-auto max-w-4xl px-4 py-12 text-gray-200">
+      <a
+        href="{{baseUrl}}index.html"
+        class="inline-flex items-center gap-2 text-indigo-300 hover:text-indigo-400 mb-8 font-semibold"
+      >
+        <i data-lucide="arrow-left"></i>
+        <span>Quay lại Trang chủ</span>
+      </a>
+
+      <!-- Giới thiệu -->
+      <section class="text-center mb-12">
+        <img
+          src="{{baseUrl}}{{#if brandLogo}}{{brandLogo}}{{else}}images/dve-pdf-logo.png{{/if}}"
+          alt="DVE-PDF Logo"
+          class="h-20 w-20 mx-auto mb-4"
+        />
+        <h1 class="text-4xl md:text-5xl font-bold text-white mb-3">DVE-PDF</h1>
+        <p class="text-lg text-gray-400 max-w-2xl mx-auto">
+          Bộ công cụ PDF đa năng trên máy tính Windows: Xem, Ghép, Tách, Nén,
+          Chuyển đổi, Ký duyệt &amp; Thêm ý kiến chuẩn văn bản, hoàn toàn ngoại
+          tuyến.
+        </p>
+        <p class="text-sm text-gray-500 mt-3">
+          Phiên bản <span>{{appVersion}}</span> · Phát triển bởi
+          <span class="text-gray-300 font-semibold">Nguyễn Minh Tiến</span>
+        </p>
+      </section>
+
+      <section class="mb-12">
+        <h2 class="text-2xl font-bold text-white mb-4">DVE-PDF là gì?</h2>
+        <p class="text-gray-300 leading-relaxed mb-6">
+          <strong class="text-white">DVE-PDF</strong> được
+          <span class="font-bold text-white">Nguyễn Minh Tiến</span> phát triển
+          và tùy biến dựa trên dự án mã nguồn mở BentoPDF, đóng gói thành ứng
+          dụng Desktop Windows hoàn chỉnh để xem, sắp xếp, chuyển đổi, ký và ghi
+          ý kiến trực tiếp trên tài liệu PDF mà không gửi dữ liệu ra ngoài.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-gray-800 border border-gray-700 rounded-xl p-5">
+            <i class="ph ph-pen-nib text-3xl text-indigo-400"></i>
+            <h3 class="text-white font-semibold mt-3 mb-1">
+              Ký &amp; Đóng dấu màu
+            </h3>
+            <p class="text-sm text-gray-400">
+              Ký tay trực tiếp, gõ chữ ký hoặc chèn ảnh chữ ký, con dấu đỏ giữ
+              nguyên màu và tự tách nền trắng.
+            </p>
+          </div>
+          <div class="bg-gray-800 border border-gray-700 rounded-xl p-5">
+            <i class="ph ph-textbox text-3xl text-indigo-400"></i>
+            <h3 class="text-white font-semibold mt-3 mb-1">
+              Thêm ý kiến &amp; Căn lề
+            </h3>
+            <p class="text-sm text-gray-400">
+              Thêm khung ý kiến/văn bản hỗ trợ đầy đủ tiếng Việt: căn trái,
+              giữa, phải, đều hai bên, phông chữ, màu sắc, viền và nền.
+            </p>
+          </div>
+          <div class="bg-gray-800 border border-gray-700 rounded-xl p-5">
+            <i class="ph ph-shield-check text-3xl text-indigo-400"></i>
+            <h3 class="text-white font-semibold mt-3 mb-1">
+              An toàn &amp; Offline 100%
+            </h3>
+            <p class="text-sm text-gray-400">
+              Khóa chỉnh sửa nội dung gốc của tệp PDF, xử lý hoàn toàn nội bộ
+              trên máy Windows, không cần Internet hay tài khoản.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Giấy phép -->
+      <section class="bg-gray-800 border border-gray-700 rounded-xl p-6 mb-6">
+        <h2 class="text-xl font-bold text-white mb-2">
+          Giấy phép &amp; ghi nhận
+        </h2>
+        <p class="text-sm text-gray-400 leading-relaxed">
+          DVE-PDF được xây dựng trên nền tảng mã nguồn mở BentoPDF (© BentoPDF
+          Contributors) và được phân phối theo giấy phép GNU AGPL-3.0.
+        </p>
+        <p class="text-sm text-gray-400 leading-relaxed mt-3">
+          Phiên bản này được phát triển bởi Nguyễn Minh Tiến (năm 2026): thiết
+          kế chuyên biệt cho nghiệp vụ ký và thêm ý kiến trên PDF, tinh chỉnh
+          giao diện Desktop Windows và bộ công cụ căn lề, định dạng văn bản. Văn
+          bản giấy phép đầy đủ nằm trong tệp LICENSE.txt đi kèm bản cài.
+        </p>
+      </section>
+
+      <!-- Kiểm tra cập nhật (Desktop) -->
+      <section
+        id="update-check"
+        class="hidden mb-10 bg-gray-800 border border-gray-700 rounded-xl p-6 text-center"
+      >
+        <button
+          id="update-check-btn"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-sm font-medium transition-colors"
+          data-desktop-i18n="updateCheck"
+        >
+          Kiểm tra cập nhật
+        </button>
+        <p id="update-status" class="mt-3 text-sm text-gray-400"></p>
+        <a
+          id="update-download"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hidden mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-400 hover:underline"
+          data-desktop-i18n="updateDownload"
+        >
+          Tải bản mới
+        </a>
+      </section>
+    </main>
+
+    {{> footer }}
+    <script type="module" src="/src/js/utils/lucide-init.ts"></script>
+    <script type="module" src="/src/js/utils/simple-mode-footer.ts"></script>
+    <script type="module" src="/src/js/mobileMenu.ts"></script>
+    <script type="module" src="/src/js/desktop/about-page.ts"></script>
+    <script type="module" src="/src/js/main.ts"></script>
+  </body>
+</html>

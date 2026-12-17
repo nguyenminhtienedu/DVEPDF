@@ -1,0 +1,13 @@
+{
+  "name": "dve-pdf",
+  "version": "1.0.0",
+  "description": "DVE-PDF - Phần mềm ký và cho ý kiến tài liệu PDF (Phát triển bởi Nguyễn Minh Tiến)",
+  "author": "Nguyễn Minh Tiến",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "dependencies": {
+    "tar": "^7.4.3"
+  }
+}
