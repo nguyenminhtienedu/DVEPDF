@@ -185,7 +185,7 @@ jobs:
               fi
               cat "$sha_block"
             } > "$notes_file"
-            gh release edit "$TAG" --notes-file "$notes_file" --repo "$RELEASE_REPO"
+            gh release edit "$TAG" --draft=false --notes-file "$notes_file" --repo "$RELEASE_REPO"
           else
             {
               if [ -n "$changelog" ]; then
@@ -303,4 +303,4 @@ jobs:
               [ -n "$hash" ] && [ -n "$fname" ] && echo "- \`$fname\`: \`$hash\`"
             done < SHA256SUMS-macOS.txt
           } > "$notes_file"
-          gh release edit "$TAG" --notes-file "$notes_file" --repo "$RELEASE_REPO"
+          gh release edit "$TAG" --draft=false --notes-file "$notes_file" --repo "$RELEASE_REPO"
