@@ -13,7 +13,7 @@ const AUTO_KEY = 'cit:auto-update-check';
 const RESULT_KEY = 'cit:update-check';
 /** When the popup may show again after "Later" or closing it. */
 const SNOOZE_KEY = 'cit:update-snoozed-until';
-const CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const DIALOG_ID = 'desktop-update-dialog';
 const TOAST_ID = 'desktop-update-toast';

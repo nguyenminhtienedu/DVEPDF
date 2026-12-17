@@ -2,9 +2,33 @@
 
 ## v1.0.2
 
-- Sắp xếp lại bố cục trang **Đánh số trang** cân đối hơn: mở rộng ô chọn Vị trí hết bị cắt chữ, chia 3 nhóm tùy chọn rõ ràng (Vị trí & tinh chỉnh, Phạm vi & định dạng, Kiểu chữ) với nhãn gọn thẳng hàng.
-- Thu gọn vùng kéo-thả sau khi nạp PDF để đẩy khung xem trước trang lên cao, bổ sung nút **Đổi tệp** nhanh và hỗ trợ kéo-thả PDF trực tiếp lên khung xem trước.
-- Hiển thị đồng bộ mã màu hex ở phần chọn màu chữ số trang.
+### Điểm mới nổi bật
+- **Phát hành chính thức cho macOS:** bổ sung bộ cài `.dmg` cho cả Mac chip Apple Silicon (M1/M2/M3/M4 – `arm64`) và Mac chip Intel (`x64`), bên cạnh Windows và Linux.
+- **Tự động kiểm tra và cập nhật (Auto Update):** kiểm tra ngầm mỗi ngày 1 lần, hiển thị thông báo số đỏ ở menu **Trợ giúp** / thanh trạng thái và popup nhỏ gọn ở góc màn hình kèm nội dung cập nhật; trên Windows (`Setup.exe`), bấm **Cập nhật ngay** để tự tải, kiểm tra an toàn và cài đè mà không cần gỡ bản cũ.
+- **Nâng cấp hộp thoại In tài liệu:** bổ sung nút **Thuộc tính…** mở cài đặt gốc của driver máy in, **thu phóng vùng xem trước** (`Vừa khung`, `50%–300%`, `Ctrl + cuộn chuột`), in theo bộ (`Collate`), tập trang chẵn/lẻ, đảo thứ tự trang, in nhiều trang/tờ (`2–16`), in sách (`Booklet`) và sửa lỗi cửa sổ phóng to khi chuyển trang.
+- **Đánh số trang vị trí tùy chọn:** hỗ trợ bấm/kéo trực tiếp trên trang xem trước hoặc nhập tọa độ `X/Y (%)` và dịch lề ngang/dọc theo `mm` cho các văn bản canh lề chưa chuẩn; sắp xếp lại bố cục 3 nhóm cân đối, thu gọn vùng kéo-thả sau khi nạp PDF, thêm nút **Đổi tệp** nhanh và đồng bộ mã màu hex.
+- **Ghép PDF kèm ảnh:** cho phép chọn và kéo-thả trực tiếp tệp ảnh (`PNG`, `JPG/JPEG`, `WebP`, `BMP`, `GIF`, `SVG`) cùng tệp PDF.
+- **Biểu tượng mới:** cập nhật icon **DVE-PDF** màu đỏ mới sắc nét trên mọi kích thước.
+
+---
+
+### Hướng dẫn cài đặt
+
+#### 💻 Windows (10 / 11 – 64-bit)
+1. Tải tệp **`DVE-PDF-1.0.2-Windows-x64-Setup.exe`**.
+2. Chạy cài đặt trực tiếp (nếu đang có bản cũ, chỉ cần đóng app và **cài đè**, không cần gỡ — mọi cài đặt và chữ ký đã lưu đều được giữ nguyên).
+3. Nếu Windows hiện cảnh báo SmartScreen (*Windows protected your PC*), bấm **More info → Run anyway**.
+
+#### 🍎 macOS (Apple Silicon & Intel)
+1. Chọn đúng bộ cài cho máy Mac của bạn:
+   - Máy Mac chip **M1 / M2 / M3 / M4**: tải **`DVE-PDF-1.0.2-macOS-arm64.dmg`**
+   - Máy Mac chip **Intel**: tải **`DVE-PDF-1.0.2-macOS-x64.dmg`**
+2. Mở tệp `.dmg`, kéo biểu tượng **DVE-PDF** vào thư mục **Applications**.
+3. **Lần mở đầu tiên** (do ứng dụng chưa ký chứng chỉ Apple Developer), không bấm đúp trực tiếp mà hãy **chuột phải (hoặc giữ Control + click) vào DVE-PDF → chọn Open → Open**.  
+   *(Nếu macOS báo tệp bị chặn/hỏng, mở **Terminal** và chạy 1 dòng lệnh sau rồi mở lại bình thường:)*
+   ```bash
+   xattr -cr /Applications/DVE-PDF.app
+   ```
 
 ## v1.0.1
 
