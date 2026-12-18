@@ -1,4 +1,15 @@
-import { degrees, PDFDocument, PDFName, rgb } from 'pdf-lib';
+import {
+  degrees,
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFNumber,
+  PDFOperator,
+  PDFOperatorNames,
+  PDFRef,
+  rgb,
+} from 'pdf-lib';
 import type { PrintPaperSize } from './bridge.js';
 import { parsePageRanges } from './print-ranges.js';
 
@@ -361,6 +372,281 @@ export function resolveSheetSize(
   return landscape ? [long, short] : [short, long];
 }
 
+function extractNumArray(arr: PDFArray, count: number): number[] | null {
+  if (arr.size() < count) return null;
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const item = arr.lookup(i);
+    if (!(item instanceof PDFNumber)) return null;
+    out.push(item.asNumber());
+  }
+  return out;
+}
+
+function resolveStreamDict(obj: unknown): PDFDict | null {
+  if (obj instanceof PDFDict) return obj;
+  if (
+    obj !== null &&
+    typeof obj === 'object' &&
+    'dict' in (obj as Record<string, unknown>)
+  ) {
+    const dict = (obj as { dict: unknown }).dict;
+    if (dict instanceof PDFDict) return dict;
+  }
+  return null;
+}
+
+function extractColorRgb(annot: PDFDict): [number, number, number] {
+  const cObj = annot.lookup(PDFName.of('C'));
+  if (!(cObj instanceof PDFArray)) return [0, 0, 0];
+  const nums: number[] = [];
+  for (let i = 0; i < cObj.size(); i++) {
+    const item = cObj.lookup(i);
+    if (item instanceof PDFNumber) nums.push(item.asNumber());
+  }
+  const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+  if (nums.length >= 4) {
+    const [c, m, y, k] = nums;
+    return [
+      clamp01((1 - c) * (1 - k)),
+      clamp01((1 - m) * (1 - k)),
+      clamp01((1 - y) * (1 - k)),
+    ];
+  }
+  if (nums.length >= 3) {
+    return [clamp01(nums[0]), clamp01(nums[1]), clamp01(nums[2])];
+  }
+  if (nums.length === 1) {
+    const g = clamp01(nums[0]);
+    return [g, g, g];
+  }
+  return [0, 0, 0];
+}
+
+function extractInkWidth(annot: PDFDict): number {
+  const bs = annot.lookup(PDFName.of('BS'));
+  if (bs instanceof PDFDict) {
+    const w = bs.lookup(PDFName.of('W'));
+    if (w instanceof PDFNumber && w.asNumber() > 0) return w.asNumber();
+  }
+  const border = annot.lookup(PDFName.of('Border'));
+  if (border instanceof PDFArray && border.size() >= 3) {
+    const w = border.lookup(2);
+    if (w instanceof PDFNumber && w.asNumber() > 0) return w.asNumber();
+  }
+  return 2;
+}
+
+function drawInkListFallback(
+  page: ReturnType<PDFDocument['addPage']>,
+  annot: PDFDict
+): boolean {
+  const inkList = annot.lookup(PDFName.of('InkList'));
+  if (!(inkList instanceof PDFArray) || inkList.size() === 0) return false;
+
+  const [r, g, b] = extractColorRgb(annot);
+  const lineWidth = extractInkWidth(annot);
+  const ops: PDFOperator[] = [
+    PDFOperator.of(PDFOperatorNames.PushGraphicsState),
+    PDFOperator.of(PDFOperatorNames.SetLineCapStyle, [PDFNumber.of(1)]),
+    PDFOperator.of(PDFOperatorNames.SetLineJoinStyle, [PDFNumber.of(1)]),
+    PDFOperator.of(PDFOperatorNames.SetLineWidth, [PDFNumber.of(lineWidth)]),
+    PDFOperator.of(PDFOperatorNames.StrokingColorRgb, [
+      PDFNumber.of(r),
+      PDFNumber.of(g),
+      PDFNumber.of(b),
+    ]),
+  ];
+
+  let hasStroke = false;
+  for (let i = 0; i < inkList.size(); i++) {
+    const strokeArr = inkList.lookup(i);
+    if (!(strokeArr instanceof PDFArray) || strokeArr.size() < 2) continue;
+    const pts: number[] = [];
+    for (let j = 0; j < strokeArr.size(); j++) {
+      const n = strokeArr.lookup(j);
+      if (n instanceof PDFNumber) pts.push(n.asNumber());
+    }
+    if (pts.length < 2) continue;
+    hasStroke = true;
+    ops.push(
+      PDFOperator.of(PDFOperatorNames.MoveTo, [
+        PDFNumber.of(pts[0]),
+        PDFNumber.of(pts[1]),
+      ])
+    );
+    if (pts.length === 2) {
+      ops.push(
+        PDFOperator.of(PDFOperatorNames.LineTo, [
+          PDFNumber.of(pts[0] + 0.01),
+          PDFNumber.of(pts[1] + 0.01),
+        ])
+      );
+    } else {
+      for (let k = 2; k + 1 < pts.length; k += 2) {
+        ops.push(
+          PDFOperator.of(PDFOperatorNames.LineTo, [
+            PDFNumber.of(pts[k]),
+            PDFNumber.of(pts[k + 1]),
+          ])
+        );
+      }
+    }
+    ops.push(PDFOperator.of(PDFOperatorNames.StrokePath));
+  }
+
+  if (!hasStroke) return false;
+  ops.push(PDFOperator.of(PDFOperatorNames.PopGraphicsState));
+  page.pushOperators(...ops);
+  return true;
+}
+
+/**
+ * Flattens form widgets and visible annotations (including iPad Pencil Ink
+ * annotations with or without appearance streams/Print flags) directly into each
+ * page's content stream so `embedPage()` preserves every signature & markup.
+ */
+export function flattenAnnotationsForPrint(pdfDoc: PDFDocument): void {
+  try {
+    pdfDoc.getForm().flatten();
+  } catch {
+    // PDFs without an AcroForm can ignore form flattening
+  }
+
+  for (const page of pdfDoc.getPages()) {
+    const pageNode = page.node;
+    const annotsArr = pageNode.Annots();
+    if (!annotsArr) continue;
+
+    const annotRefs = annotsArr.asArray();
+    if (annotRefs.length === 0) continue;
+
+    if (pageNode.Contents()) {
+      const qStart = pdfDoc.context.register(pdfDoc.context.flateStream('q\n'));
+      const qEnd = pdfDoc.context.register(pdfDoc.context.flateStream('\nQ\n'));
+      pageNode.wrapContentStreams(qStart, qEnd);
+    }
+
+    for (const annotRef of annotRefs) {
+      const annot = pdfDoc.context.lookup(annotRef);
+      if (!(annot instanceof PDFDict)) continue;
+
+      const subtype = annot.get(PDFName.of('Subtype'));
+      const subtypeStr = subtype instanceof PDFName ? subtype.decodeText() : '';
+      if (subtypeStr === 'Widget' || subtypeStr === 'Popup' || subtypeStr === 'Link') {
+        continue;
+      }
+
+      const flagsObj = annot.get(PDFName.of('F'));
+      const flags = flagsObj instanceof PDFNumber ? flagsObj.asNumber() : 0;
+      // Bit 2 (0x02) = Hidden; ignore missing Print bit (0x04) since iPad/mobile markups often omit it.
+      if (flags & 0x02) continue;
+
+      let flattened = false;
+      const apDict = annot.lookup(PDFName.of('AP'));
+      const rectObj = annot.lookup(PDFName.of('Rect'));
+      const rectNums =
+        rectObj instanceof PDFArray ? extractNumArray(rectObj, 4) : null;
+
+      if (apDict instanceof PDFDict && rectNums) {
+        let normalAppRef = apDict.get(PDFName.of('N'));
+        if (normalAppRef) {
+          const normalApp = pdfDoc.context.lookup(normalAppRef);
+          if (
+            normalApp instanceof PDFDict &&
+            !normalApp.has(PDFName.of('BBox'))
+          ) {
+            const as = annot.get(PDFName.of('AS'));
+            if (as instanceof PDFName && normalApp.has(as)) {
+              normalAppRef = normalApp.get(as)!;
+            } else {
+              normalAppRef = undefined;
+            }
+          }
+        }
+
+        if (normalAppRef) {
+          const x1 = Math.min(rectNums[0], rectNums[2]);
+          const y1 = Math.min(rectNums[1], rectNums[3]);
+          const x2 = Math.max(rectNums[0], rectNums[2]);
+          const y2 = Math.max(rectNums[1], rectNums[3]);
+
+          if (x2 - x1 >= 0.001 && y2 - y1 >= 0.001) {
+            const resolvedStream = pdfDoc.context.lookup(normalAppRef);
+            const streamDict = resolveStreamDict(resolvedStream);
+            if (streamDict) {
+              let bbox = [0, 0, x2 - x1, y2 - y1];
+              const bboxObj = streamDict.lookup(PDFName.of('BBox'));
+              if (bboxObj instanceof PDFArray) {
+                const parsedBBox = extractNumArray(bboxObj, 4);
+                if (parsedBBox) bbox = parsedBBox;
+              }
+
+              let matrix = [1, 0, 0, 1, 0, 0];
+              const matrixObj = streamDict.lookup(PDFName.of('Matrix'));
+              if (matrixObj instanceof PDFArray) {
+                const parsedMatrix = extractNumArray(matrixObj, 6);
+                if (parsedMatrix) matrix = parsedMatrix;
+              }
+
+              const corners: Array<[number, number]> = [
+                [bbox[0], bbox[1]],
+                [bbox[2], bbox[1]],
+                [bbox[0], bbox[3]],
+                [bbox[2], bbox[3]],
+              ];
+              const txs = corners.map(
+                ([px, py]) => matrix[0] * px + matrix[2] * py + matrix[4]
+              );
+              const tys = corners.map(
+                ([px, py]) => matrix[1] * px + matrix[3] * py + matrix[5]
+              );
+              const ax1 = Math.min(...txs);
+              const ax2 = Math.max(...txs);
+              const ay1 = Math.min(...tys);
+              const ay2 = Math.max(...tys);
+
+              const bw = ax2 - ax1;
+              const bh = ay2 - ay1;
+              const sx = Math.abs(bw) > 0.001 ? (x2 - x1) / bw : 1;
+              const sy = Math.abs(bh) > 0.001 ? (y2 - y1) / bh : 1;
+              const tx = x1 - ax1 * sx;
+              const ty = y1 - ay1 * sy;
+
+              const appRef =
+                normalAppRef instanceof PDFRef
+                  ? normalAppRef
+                  : pdfDoc.context.register(normalAppRef as PDFDict);
+              const xObjKey = pageNode.newXObject('PrintAnnot', appRef);
+
+              page.pushOperators(
+                PDFOperator.of(PDFOperatorNames.PushGraphicsState),
+                PDFOperator.of(PDFOperatorNames.ConcatTransformationMatrix, [
+                  PDFNumber.of(sx),
+                  PDFNumber.of(0),
+                  PDFNumber.of(0),
+                  PDFNumber.of(sy),
+                  PDFNumber.of(tx),
+                  PDFNumber.of(ty),
+                ]),
+                PDFOperator.of(PDFOperatorNames.DrawObject, [xObjKey]),
+                PDFOperator.of(PDFOperatorNames.PopGraphicsState)
+              );
+              flattened = true;
+            }
+          }
+        }
+      }
+
+      if (!flattened && subtypeStr === 'Ink') {
+        drawInkListFallback(page, annot);
+      }
+    }
+
+    pageNode.delete(PDFName.of('Annots'));
+  }
+}
+
 /**
  * Builds an imposed vector PDF ready for silent printing through Chromium's PDF viewer.
  * Returns `null` when the source PDF is encrypted or cannot be processed by pdf-lib.
@@ -376,16 +662,12 @@ export async function buildPrintPdf(
   });
   if (src.isEncrypted) return null;
 
-  if (config.printWhat === 'flatten') {
-    try {
-      src.getForm().flatten();
-    } catch {
-      // PDFs without an AcroForm throw nothing critical; continue
-    }
-  } else if (config.printWhat === 'documentOnly') {
+  if (config.printWhat === 'documentOnly') {
     for (const p of src.getPages()) {
       p.node.delete(PDFName.of('Annots'));
     }
+  } else {
+    flattenAnnotationsForPrint(src);
   }
 
   const out = await PDFDocument.create();

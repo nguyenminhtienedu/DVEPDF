@@ -44,6 +44,7 @@ interface PdfPage {
     canvasContext: CanvasRenderingContext2D;
     viewport: PdfViewport;
     intent?: string;
+    annotationMode?: number;
   }): { promise: Promise<void> };
 }
 
@@ -185,7 +186,7 @@ async function renderPage(
   page: PdfPage,
   scale: number,
   quarterTurn: boolean,
-  intent = 'print'
+  includeAnnots = true
 ): Promise<HTMLCanvasElement> {
   const base = page.getViewport({ scale: 1 });
   const longest = Math.max(base.width, base.height) * scale;
@@ -201,7 +202,13 @@ async function renderPage(
   if (!context) throw new Error('Canvas is not available');
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: context, viewport, intent }).promise;
+  // 'display' ensures mobile/iPad annotations without Print flag bit still render when printing annotations.
+  await page.render({
+    canvasContext: context,
+    viewport,
+    intent: includeAnnots ? 'display' : 'print',
+    ...(includeAnnots ? {} : { annotationMode: 0 }),
+  }).promise;
   return canvas;
 }
 
@@ -907,7 +914,8 @@ export async function openPrintDialog(source: PrintSource): Promise<void> {
         source.fontDocument,
         pdfPage,
         renderScale,
-        item.quarterTurn
+        item.quarterTurn,
+        printWhatSelect.value !== 'documentOnly'
       );
       if (token !== undefined && token !== previewToken) return null;
       ctx.drawImage(

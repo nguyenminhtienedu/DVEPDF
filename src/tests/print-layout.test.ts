@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import {
   buildPrintPdf,
   computeBookletSpreads,
   computeNupGrid,
   computeScalePlacement,
+  flattenAnnotationsForPrint,
   selectPrintPages,
 } from '../js/desktop/print-layout.js';
 
@@ -154,5 +155,84 @@ describe('print-layout helpers', () => {
     expect(bookletDoc.getPageCount()).toBe(2);
     const { width, height } = bookletDoc.getPage(0).getSize();
     expect(width).toBeGreaterThan(height);
+  });
+
+  it('flattens iPad Ink annotations with AP+Matrix and InkList fallback before embedPage', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([595.28, 841.89]);
+
+    // Case 1: Ink annotation WITH /AP/N and a PDFKit-style /Matrix offset, lacking Print flag (/F 0)
+    const appStream = doc.context.flateStream(
+      '0 0 1 RG 2 w 110 210 m 190 290 l S',
+      {
+        Type: PDFName.of('XObject'),
+        Subtype: PDFName.of('Form'),
+        FormType: doc.context.obj(1),
+        BBox: doc.context.obj([100, 200, 220, 320]),
+        Matrix: doc.context.obj([1, 0, 0, 1, -100, -200]),
+      }
+    );
+    const appRef = doc.context.register(appStream);
+    const inkWithAp = doc.context.obj({
+      Type: 'Annot',
+      Subtype: 'Ink',
+      Rect: [100, 200, 220, 320],
+      F: 0,
+      AP: { N: appRef },
+    });
+    const inkWithApRef = doc.context.register(inkWithAp);
+
+    // Case 2: Ink annotation WITHOUT /AP, using /InkList + /C + /BS
+    const inkListOnly = doc.context.obj({
+      Type: 'Annot',
+      Subtype: 'Ink',
+      Rect: [50, 50, 160, 120],
+      C: [0.1, 0.2, 0.8],
+      BS: { W: 3 },
+      InkList: [[55, 60, 100, 90, 150, 110]],
+    });
+    const inkListRef = doc.context.register(inkListOnly);
+
+    page.node.set(
+      PDFName.of('Annots'),
+      doc.context.obj([inkWithApRef, inkListRef])
+    );
+
+    const bytes = new Uint8Array(await doc.save());
+
+    // Direct check: flattenAnnotationsForPrint creates XObject for AP annot & strokes for InkList
+    const srcCopy = await PDFDocument.load(bytes);
+    flattenAnnotationsForPrint(srcCopy);
+    const flatPage = srcCopy.getPage(0);
+    expect(flatPage.node.Annots()).toBeUndefined();
+    const xObjects = flatPage.node.Resources()?.lookup(PDFName.of('XObject'));
+    expect(xObjects).toBeInstanceOf(PDFDict);
+    expect(flatPage.node.Contents()).toBeDefined();
+
+    // End-to-end buildPrintPdf preserves embedded page + flattened ink in documentAndAnnots mode
+    const outWithAnnots = await buildPrintPdf(bytes, {
+      pages: [1],
+      paperSize: 'A4',
+      choosePaperByPdf: false,
+      orientation: 'portrait',
+      handling: 'scale',
+      scaleMode: 'fit',
+      customScalePct: 100,
+      autoRotate: true,
+      autoCenter: true,
+      pagesPerSheet: 4,
+      pageOrder: 'horizontal',
+      printPageBorder: false,
+      bookletSubset: 'both',
+      printWhat: 'documentAndAnnots',
+    });
+    expect(outWithAnnots).not.toBeNull();
+    const printedDoc = await PDFDocument.load(outWithAnnots!);
+    expect(printedDoc.getPageCount()).toBe(1);
+    const printedXObjects = printedDoc
+      .getPage(0)
+      .node.Resources()
+      ?.lookup(PDFName.of('XObject'));
+    expect(printedXObjects).toBeInstanceOf(PDFDict);
   });
 });
