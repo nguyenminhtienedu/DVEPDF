@@ -1,5 +1,9 @@
 # Nhật ký cập nhật DVE-PDF
 
+## v1.0.3
+
+- Cập nhật và cải thiện độ ổn định liên quan đến dịch vụ in tài liệu.
+
 ## v1.0.2
 
 ### Điểm mới nổi bật
