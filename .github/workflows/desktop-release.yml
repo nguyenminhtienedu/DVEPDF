@@ -1,4 +1,4 @@
-# Builds DVE-PDF installers from a version tag (e.g. v1.0.3) or manual dispatch.
+# Builds DVE-PDF installers from a version tag (e.g. v1.0.4) or manual dispatch.
 # Windows and Linux build and publish to GitHub Releases immediately (~3 min),
 # while macOS builds independently and attaches .dmg packages whenever ready.
 name: DVE-PDF Desktop Release (Windows, macOS, Linux)
@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag or ref to build (e.g. v1.0.3)
+        description: Release tag or ref to build (e.g. v1.0.4)
         required: true
-        default: 'v1.0.3'
+        default: 'v1.0.4'
       notes:
         description: Ghi chú cập nhật hiển thị cho người dùng (bỏ trống sẽ lấy theo commit)
         required: false

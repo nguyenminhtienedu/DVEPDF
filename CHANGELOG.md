@@ -1,5 +1,13 @@
 # Nhật ký cập nhật DVE-PDF
 
+## v1.0.4
+
+- **Nâng cấp hiệu năng và độ chính xác bộ công cụ chuyển đổi (PDF ↔ Word, Excel, CSV, Text):**
+  - Tự động nhận diện từng trang PDF (tệp xuất từ Word/WPS, lỗi bảng mã font tiếng Việt, bản scan/ảnh hoặc tài liệu hỗn hợp) để chọn phương án chuyển đổi tối ưu nhất.
+  - Khôi phục trực tiếp dấu tiếng Việt và khoảng trắng chuẩn từ phông hệ thống cho PDF xuất từ Word/WPS, giữ nguyên bố cục và chạy nhanh hơn nhiều lần so với OCR.
+  - Tự động chạy OCR tiếng Việt cho các trang scan/ảnh (kèm dựng lại khung bảng cho Word/Excel/CSV) và giữ nguyên chữ ký viết tay/ghi chú trên trang văn bản.
+  - Sửa lỗi xuất bảng Excel/CSV (hỗ trợ bảng không kẻ khung, ô gộp, tên sheet hợp lệ, mã hóa UTF-8 BOM cho tiếng Việt) và hỗ trợ phông tiếng Việt đầy đủ khi chuyển CSV sang PDF.
+
 ## v1.0.3
 
 - Cập nhật và cải thiện độ ổn định liên quan đến dịch vụ in tài liệu.
