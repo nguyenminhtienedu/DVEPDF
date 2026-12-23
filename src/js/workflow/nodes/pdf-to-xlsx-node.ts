@@ -5,6 +5,8 @@ import type { SocketData } from '../types';
 import { requirePdfInput, extractAllPdfs } from '../types';
 import { downloadFile } from '../../utils/helpers.js';
 import { loadPyMuPDFMainThread } from '../../utils/pymupdf-loader.js';
+import { deduplicateFileName } from '../../utils/deduplicate-filename.js';
+import { extractTablesFromPdf, buildExcelBlob } from '../../utils/pdf-tables.js';
 import { wfError } from '../errors';
 
 export class PdfToXlsxNode extends BaseWorkflowNode {
@@ -22,54 +24,19 @@ export class PdfToXlsxNode extends BaseWorkflowNode {
     filename: string
   ): Promise<{ blob: Blob; name: string }> {
     const pymupdf = await loadPyMuPDFMainThread();
-    const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
-    const doc = await pymupdf.open(blob);
-
-    interface TableData {
-      page: number;
-      rows: (string | null)[][];
-    }
-
-    const allTables: TableData[] = [];
-
-    try {
-      const pageCount = doc.pageCount;
-      for (let i = 0; i < pageCount; i++) {
-        const page = doc.getPage(i);
-        const tables = page.findTables();
-        tables.forEach((table: { rows: (string | null)[][] }) => {
-          allTables.push({ page: i + 1, rows: table.rows });
-        });
-      }
-    } finally {
-      doc.close();
-    }
+    const file = new File([new Uint8Array(bytes)], filename, {
+      type: 'application/pdf',
+    });
+    const allTables = await extractTablesFromPdf(pymupdf, file, {
+      strategy: 'auto',
+      ocrScannedPages: true,
+    });
 
     if (allTables.length === 0) {
       throw new Error(wfError('pdfToXlsxNoTables', { file: filename }));
     }
 
-    const XLSX = await import('xlsx');
-    const wb = XLSX.utils.book_new();
-
-    if (allTables.length === 1) {
-      const ws = XLSX.utils.aoa_to_sheet(allTables[0].rows);
-      XLSX.utils.book_append_sheet(wb, ws, 'Table');
-    } else {
-      allTables.forEach((table, idx) => {
-        const sheetName = `Table ${idx + 1} (Page ${table.page})`.substring(
-          0,
-          31
-        );
-        const ws = XLSX.utils.aoa_to_sheet(table.rows);
-        XLSX.utils.book_append_sheet(wb, ws, sheetName);
-      });
-    }
-
-    const xlsxBytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    const xlsxBlob = new Blob([xlsxBytes], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
+    const xlsxBlob = buildExcelBlob(allTables, 'per-table');
     const name = filename.replace(/\.pdf$/i, '') + '.xlsx';
     return { blob: xlsxBlob, name };
   }
@@ -89,12 +56,14 @@ export class PdfToXlsxNode extends BaseWorkflowNode {
     } else {
       const JSZip = (await import('jszip')).default;
       const zip = new JSZip();
+      const usedNames = new Set<string>();
       for (const pdf of allPdfs) {
         const { blob, name } = await this.convertToXlsx(
           pdf.bytes,
           pdf.filename
         );
-        zip.file(name, blob);
+        const entry = deduplicateFileName(name, usedNames);
+        zip.file(entry, await blob.arrayBuffer());
       }
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       downloadFile(zipBlob, 'xlsx_files.zip');

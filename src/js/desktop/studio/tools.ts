@@ -144,19 +144,8 @@ export const STUDIO_TOOLS: StudioTool[] = [
     name: 'studioToWord',
     hint: 'studioToWordHint',
     makesFile: true,
-    fields: [
-      {
-        kind: 'select',
-        id: 'scan',
-        label: 'studioScanLabel',
-        options: [
-          ['ocr', 'studioScanOcr'],
-          ['keep', 'studioScanKeep'],
-        ],
-        value: 'ocr',
-      },
-    ],
-    async apply(bytes, values, { fileName, progress }) {
+    fields: [],
+    async apply(bytes, _values, { fileName, progress }) {
       progress?.(ds('studioConvertStarting'));
       // Heavy: PyMuPDF and OCR load only when used.
       const [{ loadPyMuPDF }, docx] = await Promise.all([
@@ -164,35 +153,37 @@ export const STUDIO_TOOLS: StudioTool[] = [
         import('../../utils/pdf-to-docx.js'),
         import('../../utils/setup-pdf-worker.js'),
       ]);
-      let source = new File([bytes as BlobPart], fileName, {
+      const sourceInput = new File([bytes as BlobPart], fileName, {
         type: 'application/pdf',
       });
-      let recognized = false;
-      if (values.scan === 'ocr') {
-        const result = await docx.recognizeIfScanned(source, {
-          onPage: (at, total) => progress?.(ds('studioOcrPage', { at, total })),
-        });
-        source = result.file;
-        recognized = result.recognized;
-      }
+      const result = await docx.recognizeIfScanned(sourceInput, {
+        mode: 'auto',
+        onDetect: (_kind, msg) => progress?.(msg),
+        onPage: (at, total) => progress?.(ds('studioOcrPage', { at, total })),
+      });
       const pymupdf = await loadPyMuPDF();
       const blob = await docx.convertToDocx(
         pymupdf,
-        source,
+        result.file,
         (writing, at, total) =>
           progress?.(
             ds(writing ? 'studioWordWriting' : 'studioWordReading', {
               at,
               total,
             })
-          )
+          ),
+        { decodeSpacePlaceholders: result.remappedSpaces }
       );
       return {
         bytes: new Uint8Array(await blob.arrayBuffer()),
         label: ds('studioToWord'),
         fileName: `${stemOf(fileName)}.docx`,
         type: docx.DOCX_TYPE,
-        note: recognized ? ds('studioOcrNote') : undefined,
+        note: result.recognized
+          ? ds('studioOcrNote')
+          : result.repairedFonts > 0
+            ? ds('studioFontRepairedNote')
+            : undefined,
       };
     },
   },
@@ -205,18 +196,105 @@ export const STUDIO_TOOLS: StudioTool[] = [
     fields: [],
     async apply(bytes, _values, { fileName, progress }) {
       progress?.(ds('studioConvertStarting'));
-      const { loadPyMuPDF } = await import('../../utils/pymupdf-loader.js');
-      const pymupdf = await loadPyMuPDF();
-      const text = await pymupdf.pdfToText(
-        new Blob([bytes as BlobPart], { type: 'application/pdf' })
-      );
+      const [
+        { loadPyMuPDF },
+        { analyzePdfTextPages },
+        { decodeMuPdfSpacePlaceholders, repairPdfVietnameseFonts },
+      ] = await Promise.all([
+        import('../../utils/pymupdf-loader.js'),
+        import('../../utils/pdf-to-docx.js'),
+        import('../../utils/pdf-vietnamese-repair.js'),
+        import('../../utils/setup-pdf-worker.js'),
+      ]);
+      const rawBytes = new Uint8Array(bytes);
+      const repaired = await repairPdfVietnameseFonts(rawBytes, {
+        encodeMuPdfSpaces: true,
+      });
+      const workingBytes = repaired.bytes;
+      const workingBuffer: ArrayBuffer = new Uint8Array(workingBytes).buffer;
+      const decodeText = (s: string): string =>
+        (repaired.remappedSpaces ? decodeMuPdfSpacePlaceholders(s) : s).normalize(
+          'NFC'
+        );
+      const analysis = await analyzePdfTextPages(workingBuffer, {
+        decodePlaceholders: repaired.remappedSpaces,
+      });
+
+      let text: string;
+      let note: string | undefined;
+
+      if (analysis.scanPages.length === 0) {
+        const pymupdf = await loadPyMuPDF();
+        text = decodeText(
+          await pymupdf.pdfToText(
+            new Blob([workingBytes as BlobPart], { type: 'application/pdf' })
+          )
+        );
+      } else {
+        const [{ performOcr }, { resolveConfiguredTesseractAvailableLanguages }] =
+          await Promise.all([
+            import('../../utils/ocr.js'),
+            import('../../utils/tesseract-language-availability.js'),
+          ]);
+        const available = resolveConfiguredTesseractAvailableLanguages();
+        const lang =
+          !available || available.includes('vie')
+            ? 'vie'
+            : available[0] || 'eng';
+        const ocr = await performOcr(rawBytes.slice(), {
+          language: lang,
+          resolution: 3.0,
+          binarize: false,
+          whitelist: '',
+          textOnly: true,
+          pageNumbers: analysis.scanPages,
+          onProgress: (status) => {
+            const m = /^Processing page (\d+) of (\d+)/.exec(status);
+            if (m)
+              progress?.(
+                ds('studioOcrPage', { at: Number(m[1]), total: Number(m[2]) })
+              );
+          },
+        });
+        if (analysis.textPages.length === 0) {
+          text = ocr.fullText.trim();
+        } else {
+          const pymupdf = await loadPyMuPDF();
+          const doc = await pymupdf.open(
+            new Blob([workingBytes as BlobPart], { type: 'application/pdf' })
+          );
+          try {
+            const scanOrder = new Map<number, number>();
+            analysis.scanPages.forEach((p, idx) => scanOrder.set(p, idx));
+            const parts: string[] = [];
+            for (let p = 1; p <= analysis.totalPages; p++) {
+              const ocrIdx = scanOrder.get(p);
+              if (ocrIdx !== undefined) {
+                const seg = (ocr.pageTexts[ocrIdx] ?? '').trim();
+                if (seg) parts.push(seg);
+              } else {
+                const seg = decodeText(
+                  String(doc.getPage(p - 1).getText('text') ?? '')
+                ).trim();
+                if (seg) parts.push(seg);
+              }
+            }
+            text = parts.join('\n\n');
+          } finally {
+            doc.close();
+          }
+        }
+        if (text.trim()) note = ds('studioOcrNote');
+      }
+
       if (!text.trim()) throw new StudioInputError(ds('studioTextEmpty'));
       return {
         // With a BOM, Notepad and Word read Vietnamese as UTF-8.
-        bytes: new TextEncoder().encode(`﻿${text}`),
+        bytes: new TextEncoder().encode(`\uFEFF${text}`),
         label: ds('studioToText'),
         fileName: `${stemOf(fileName)}.txt`,
         type: 'text/plain;charset=utf-8',
+        note,
       };
     },
   },

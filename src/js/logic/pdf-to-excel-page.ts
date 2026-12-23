@@ -2,9 +2,19 @@ import { showLoader, hideLoader, showAlert } from '../ui.js';
 import { downloadFile, formatBytes } from '../utils/helpers.js';
 import { createIcons, icons } from 'lucide';
 import { loadPyMuPDFMainThread } from '../utils/pymupdf-loader.js';
-import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
-import * as XLSX from 'xlsx';
-let file: File | null = null;
+import { batchDecryptIfNeeded } from '../utils/password-prompt.js';
+import { deduplicateFileName } from '../utils/deduplicate-filename.js';
+import {
+  extractTablesFromPdf,
+  buildExcelBlob,
+  type TableDetectionStrategy,
+  type ExcelSheetLayout,
+} from '../utils/pdf-tables.js';
+
+let files: File[] = [];
+
+const isPdfFile = (f: File) =>
+  f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
 
 const updateUI = () => {
   const fileDisplayArea = document.getElementById('file-display-area');
@@ -14,33 +24,39 @@ const updateUI = () => {
 
   fileDisplayArea.innerHTML = '';
 
-  if (file) {
+  if (files.length > 0) {
     optionsPanel.classList.remove('hidden');
 
-    const fileDiv = document.createElement('div');
-    fileDiv.className =
-      'flex items-center justify-between bg-gray-700 p-3 rounded-lg text-sm';
+    files.forEach((f, index) => {
+      const fileDiv = document.createElement('div');
+      fileDiv.className =
+        'flex items-center justify-between bg-gray-700 p-3 rounded-lg text-sm';
 
-    const infoContainer = document.createElement('div');
-    infoContainer.className = 'flex flex-col overflow-hidden';
+      const infoContainer = document.createElement('div');
+      infoContainer.className = 'flex flex-col overflow-hidden';
 
-    const nameSpan = document.createElement('div');
-    nameSpan.className = 'truncate font-medium text-gray-200 text-sm mb-1';
-    nameSpan.textContent = file.name;
+      const nameSpan = document.createElement('div');
+      nameSpan.className = 'truncate font-medium text-gray-200 text-sm mb-1';
+      nameSpan.textContent = f.name;
 
-    const metaSpan = document.createElement('div');
-    metaSpan.className = 'text-xs text-gray-400';
-    metaSpan.textContent = formatBytes(file.size);
+      const metaSpan = document.createElement('div');
+      metaSpan.className = 'text-xs text-gray-400';
+      metaSpan.textContent = formatBytes(f.size);
 
-    infoContainer.append(nameSpan, metaSpan);
+      infoContainer.append(nameSpan, metaSpan);
 
-    const removeBtn = document.createElement('button');
-    removeBtn.className = 'ml-4 text-red-400 hover:text-red-300 flex-shrink-0';
-    removeBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
-    removeBtn.onclick = resetState;
+      const removeBtn = document.createElement('button');
+      removeBtn.className =
+        'ml-4 text-red-400 hover:text-red-300 flex-shrink-0';
+      removeBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+      removeBtn.onclick = () => {
+        files = files.filter((_, i) => i !== index);
+        updateUI();
+      };
 
-    fileDiv.append(infoContainer, removeBtn);
-    fileDisplayArea.appendChild(fileDiv);
+      fileDiv.append(infoContainer, removeBtn);
+      fileDisplayArea.appendChild(fileDiv);
+    });
 
     createIcons({ icons });
   } else {
@@ -49,93 +65,113 @@ const updateUI = () => {
 };
 
 const resetState = () => {
-  file = null;
+  files = [];
   const fileInput = document.getElementById('file-input') as HTMLInputElement;
   if (fileInput) fileInput.value = '';
   updateUI();
 };
 
 async function convert() {
-  if (!file) {
-    showAlert('No File', 'Please upload a PDF file first.');
+  if (files.length === 0) {
+    showAlert('Chưa chọn tệp', 'Vui lòng tải lên ít nhất một tệp PDF.');
     return;
   }
 
-  showLoader('Loading Engine...');
+  const strategy =
+    ((document.getElementById('table-strategy') as HTMLSelectElement | null)
+      ?.value as TableDetectionStrategy) || 'auto';
+  const sheetLayout =
+    ((document.getElementById('sheet-layout') as HTMLSelectElement | null)
+      ?.value as ExcelSheetLayout) || 'per-table';
+  const ocrScannedPages =
+    (document.getElementById('ocr-scanned') as HTMLInputElement | null)
+      ?.checked ?? true;
+
+  showLoader('Đang tải bộ trích xuất bảng...');
 
   try {
     const pymupdf = await loadPyMuPDFMainThread();
 
     hideLoader();
-    const pwResult = await loadPdfWithPasswordPrompt(file);
-    if (!pwResult) return;
-    pwResult.pdf.destroy();
-    file = pwResult.file;
+    const decrypted = await batchDecryptIfNeeded(files);
+    if (!decrypted || decrypted.length === 0) return;
+    files = decrypted;
 
-    showLoader('Extracting tables...');
-
-    const doc = await pymupdf.open(file);
-    const pageCount = doc.pageCount;
-    const baseName = file.name.replace(/\.[^/.]+$/, '');
-
-    interface TableData {
-      page: number;
-      rows: (string | null)[][];
-    }
-
-    const allTables: TableData[] = [];
-
-    for (let i = 0; i < pageCount; i++) {
-      showLoader(`Scanning page ${i + 1} of ${pageCount}...`);
-      const page = doc.getPage(i);
-      const tables = page.findTables();
-
-      tables.forEach((table) => {
-        allTables.push({
-          page: i + 1,
-          rows: table.rows,
-        });
+    if (files.length === 1) {
+      const target = files[0];
+      const baseName = target.name.replace(/\.pdf$/i, '');
+      const tables = await extractTablesFromPdf(pymupdf, target, {
+        strategy,
+        ocrScannedPages,
+        onProgress: (msg) => showLoader(msg),
       });
-    }
 
-    if (allTables.length === 0) {
-      showAlert('No Tables Found', 'No tables were detected in this PDF.');
-      return;
-    }
-
-    showLoader('Creating Excel file...');
-
-    const workbook = XLSX.utils.book_new();
-
-    if (allTables.length === 1) {
-      const worksheet = XLSX.utils.aoa_to_sheet(allTables[0].rows);
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Table');
-    } else {
-      allTables.forEach((table, idx) => {
-        const sheetName = `Table ${idx + 1} (Page ${table.page})`.substring(
-          0,
-          31
+      if (tables.length === 0) {
+        hideLoader();
+        showAlert(
+          'Không tìm thấy bảng',
+          'Không phát hiện dữ liệu dạng bảng trong tệp PDF này.'
         );
-        const worksheet = XLSX.utils.aoa_to_sheet(table.rows);
-        XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
-      });
-    }
+        return;
+      }
 
-    const xlsxData = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([xlsxData], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-    downloadFile(blob, `${baseName}.xlsx`);
-    showAlert(
-      'Success',
-      `Extracted ${allTables.length} table(s) to Excel!`,
-      'success',
-      resetState
-    );
+      showLoader('Đang tạo tệp Excel (.xlsx)...');
+      const blob = buildExcelBlob(tables, sheetLayout);
+      downloadFile(blob, `${baseName}.xlsx`);
+      hideLoader();
+      showAlert(
+        'Hoàn tất',
+        `Đã trích xuất ${tables.length} bảng sang Excel!`,
+        'success',
+        resetState
+      );
+    } else {
+      const JSZip = (await import('jszip')).default;
+      const zip = new JSZip();
+      const usedNames = new Set<string>();
+      let convertedCount = 0;
+
+      for (let i = 0; i < files.length; i++) {
+        const target = files[i];
+        const tables = await extractTablesFromPdf(pymupdf, target, {
+          strategy,
+          ocrScannedPages,
+          onProgress: (msg) =>
+            showLoader(`(${i + 1}/${files.length}) ${target.name}: ${msg}`),
+        });
+        if (tables.length === 0) continue;
+
+        const blob = buildExcelBlob(tables, sheetLayout);
+        const baseName = target.name.replace(/\.pdf$/i, '');
+        const zipEntry = deduplicateFileName(`${baseName}.xlsx`, usedNames);
+        zip.file(zipEntry, await blob.arrayBuffer());
+        convertedCount++;
+      }
+
+      if (convertedCount === 0) {
+        hideLoader();
+        showAlert(
+          'Không tìm thấy bảng',
+          'Không phát hiện bảng nào trong các tệp PDF đã chọn.'
+        );
+        return;
+      }
+
+      showLoader('Đang nén các tệp Excel...');
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      downloadFile(zipBlob, 'pdf-to-excel.zip');
+      hideLoader();
+      showAlert(
+        'Hoàn tất',
+        `Đã chuyển đổi ${convertedCount}/${files.length} tệp PDF sang Excel!`,
+        'success',
+        resetState
+      );
+    }
   } catch (e) {
     console.error(e);
-    const message = e instanceof Error ? e.message : 'Unknown error';
-    showAlert('Error', `Failed to convert PDF to Excel. ${message}`);
+    const message = e instanceof Error ? e.message : String(e);
+    showAlert('Lỗi', `Không chuyển được PDF sang Excel. ${message}`);
   } finally {
     hideLoader();
   }
@@ -155,16 +191,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const handleFileSelect = (newFiles: FileList | null) => {
     if (!newFiles || newFiles.length === 0) return;
-    const validFile = Array.from(newFiles).find(
-      (f) => f.type === 'application/pdf'
-    );
+    const validFiles = Array.from(newFiles).filter(isPdfFile);
 
-    if (!validFile) {
-      showAlert('Invalid File', 'Please upload a PDF file.');
+    if (validFiles.length === 0) {
+      showAlert('Tệp không hợp lệ', 'Vui lòng tải lên tệp PDF (.pdf).');
       return;
     }
 
-    file = validFile;
+    files = [...files, ...validFiles];
     updateUI();
   };
 

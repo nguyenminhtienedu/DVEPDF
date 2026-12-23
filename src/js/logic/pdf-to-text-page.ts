@@ -1,10 +1,21 @@
 import { createIcons, icons } from 'lucide';
 import { showAlert, showLoader, hideLoader } from '../ui.js';
-import { downloadFile, formatBytes } from '../utils/helpers.js';
+import {
+  downloadFile,
+  formatBytes,
+  readFileAsArrayBuffer,
+} from '../utils/helpers.js';
 import { loadPyMuPDF } from '../utils/pymupdf-loader.js';
 import type { PyMuPDFInstance } from '@/types';
 import { batchDecryptIfNeeded } from '../utils/password-prompt.js';
 import { deduplicateFileName } from '../utils/deduplicate-filename.js';
+import { analyzePdfTextPages } from '../utils/pdf-to-docx.js';
+import {
+  decodeMuPdfSpacePlaceholders,
+  repairPdfVietnameseFonts,
+} from '../utils/pdf-vietnamese-repair.js';
+import { performOcr } from '../utils/ocr.js';
+import { resolveConfiguredTesseractAvailableLanguages } from '../utils/tesseract-language-availability.js';
 
 let files: File[] = [];
 let pymupdf: PyMuPDFInstance | null = null;
@@ -165,39 +176,125 @@ async function ensurePyMuPDF(): Promise<PyMuPDFInstance> {
   return pymupdf;
 }
 
+function ocrLanguages(): string {
+  const available = resolveConfiguredTesseractAvailableLanguages();
+  if (!available || available.includes('vie')) return 'vie';
+  return available[0] || 'eng';
+}
+
+async function extractTextWithScanFallback(
+  mupdf: PyMuPDFInstance,
+  file: File,
+  onProgress: (msg: string) => void
+): Promise<string> {
+  const rawBuffer = (await readFileAsArrayBuffer(file)) as ArrayBuffer;
+  const rawBytes = new Uint8Array(rawBuffer);
+  const repaired = await repairPdfVietnameseFonts(rawBytes, {
+    encodeMuPdfSpaces: true,
+  });
+  const workingBytes = repaired.bytes;
+  const workingBuffer: ArrayBuffer = new Uint8Array(workingBytes).buffer;
+  const workingFile =
+    workingBytes !== rawBytes
+      ? new File([workingBytes as BlobPart], file.name, {
+          type: 'application/pdf',
+        })
+      : file;
+  const decodeText = (s: string): string =>
+    (repaired.remappedSpaces ? decodeMuPdfSpacePlaceholders(s) : s).normalize(
+      'NFC'
+    );
+
+  const analysis = await analyzePdfTextPages(workingBuffer, {
+    decodePlaceholders: repaired.remappedSpaces,
+  });
+
+  if (analysis.scanPages.length === 0) {
+    return decodeText(await mupdf.pdfToText(workingFile));
+  }
+
+  onProgress(
+    `Phát hiện ${analysis.scanPages.length}/${analysis.totalPages} trang ảnh/scan: đang nhận dạng chữ (OCR)...`
+  );
+  const ocrResult = await performOcr(rawBytes.slice(), {
+    language: ocrLanguages(),
+    resolution: 3.0,
+    binarize: false,
+    whitelist: '',
+    textOnly: true,
+    pageNumbers: analysis.scanPages,
+    onProgress: (status) => {
+      const m = /^Processing page (\d+) of (\d+)/.exec(status);
+      if (m) onProgress(`Đang nhận dạng chữ trang ${m[1]}/${m[2]}...`);
+    },
+  });
+
+  if (analysis.textPages.length === 0) {
+    return ocrResult.fullText.trim();
+  }
+
+  const doc = await mupdf.open(workingFile);
+  try {
+    const scanOrder = new Map<number, number>();
+    analysis.scanPages.forEach((p, idx) => scanOrder.set(p, idx));
+    const pageTexts: string[] = [];
+    for (let p = 1; p <= analysis.totalPages; p++) {
+      const ocrIdx = scanOrder.get(p);
+      if (ocrIdx !== undefined) {
+        const txt = (ocrResult.pageTexts[ocrIdx] ?? '').trim();
+        if (txt) pageTexts.push(txt);
+      } else {
+        const txt = decodeText(
+          String(doc.getPage(p - 1).getText('text') ?? '')
+        ).trim();
+        if (txt) pageTexts.push(txt);
+      }
+    }
+    return pageTexts.join('\n\n');
+  } finally {
+    doc.close();
+  }
+}
+
 async function extractText() {
   if (files.length === 0) {
-    showAlert('No Files', 'Please select at least one PDF file.');
+    showAlert('Chưa chọn tệp', 'Vui lòng chọn ít nhất một tệp PDF.');
     return;
   }
 
-  showLoader('Loading engine...');
+  showLoader('Đang tải bộ xử lý...');
 
   try {
     const mupdf = await ensurePyMuPDF();
 
     hideLoader();
-    files = await batchDecryptIfNeeded(files);
-    showLoader('Extracting text...');
+    const decrypted = await batchDecryptIfNeeded(files);
+    if (!decrypted || decrypted.length === 0) return;
+    files = decrypted;
+    showLoader('Đang trích xuất văn bản...');
 
     if (files.length === 1) {
       const file = files[0];
-      showLoader(`Extracting text from ${file.name}...`);
+      showLoader(`Đang trích xuất văn bản từ ${file.name}...`);
 
-      const fullText = await mupdf.pdfToText(file);
+      const fullText = await extractTextWithScanFallback(
+        mupdf,
+        file,
+        (msg) => showLoader(msg)
+      );
 
       const baseName = file.name.replace(/\.pdf$/i, '');
-      const textBlob = new Blob([fullText], {
+      const textBlob = new Blob(['\uFEFF' + fullText], {
         type: 'text/plain;charset=utf-8',
       });
       downloadFile(textBlob, `${baseName}.txt`);
 
       hideLoader();
-      showAlert('Success', 'Text extracted successfully!', 'success', () => {
+      showAlert('Hoàn tất', 'Đã trích xuất văn bản thành công!', 'success', () => {
         resetState();
       });
     } else {
-      showLoader('Extracting text from multiple files...');
+      showLoader('Đang trích xuất văn bản từ nhiều tệp...');
 
       const JSZip = (await import('jszip')).default;
       const zip = new JSZip();
@@ -206,14 +303,18 @@ async function extractText() {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         showLoader(
-          `Extracting text from file ${i + 1}/${files.length}: ${file.name}...`
+          `Đang trích xuất tệp ${i + 1}/${files.length}: ${file.name}...`
         );
 
-        const fullText = await mupdf.pdfToText(file);
+        const fullText = await extractTextWithScanFallback(
+          mupdf,
+          file,
+          (msg) => showLoader(`(${i + 1}/${files.length}) ${msg}`)
+        );
 
         const baseName = file.name.replace(/\.pdf$/i, '');
         const zipEntryName = deduplicateFileName(`${baseName}.txt`, usedNames);
-        zip.file(zipEntryName, fullText);
+        zip.file(zipEntryName, '\uFEFF' + fullText);
       }
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -221,8 +322,8 @@ async function extractText() {
 
       hideLoader();
       showAlert(
-        'Success',
-        `Extracted text from ${files.length} PDF files!`,
+        'Hoàn tất',
+        `Đã trích xuất văn bản từ ${files.length} tệp PDF!`,
         'success',
         () => {
           resetState();
@@ -233,8 +334,8 @@ async function extractText() {
     console.error('[PDFToText]', e);
     hideLoader();
     showAlert(
-      'Extraction Error',
-      e instanceof Error ? e.message : 'Failed to extract text from PDF.'
+      'Lỗi trích xuất',
+      e instanceof Error ? e.message : 'Không trích xuất được văn bản từ PDF.'
     );
   }
 }

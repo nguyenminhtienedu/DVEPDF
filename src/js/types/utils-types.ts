@@ -154,6 +154,7 @@ export interface PyMuPDFInstance {
   open(file: Blob | File, password?: string): Promise<PyMuPDFDocument>;
   textToPdf(text: string, options?: PyMuPDFTextToPdfOptions): Promise<Blob>;
   pdfToDocx(file: Blob | File): Promise<Blob>;
+  repairPdf?(file: Blob | File): Promise<Blob>;
   pdfToMarkdown(
     file: Blob | File,
     options?: { includeImages?: boolean }

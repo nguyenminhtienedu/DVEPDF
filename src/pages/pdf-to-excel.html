@@ -148,12 +148,56 @@
             type="file"
             class="absolute top-0 left-0 w-full h-full opacity-0 cursor-pointer"
             accept="application/pdf"
+            multiple
           />
         </div>
         <div id="file-display-area" class="mt-4 space-y-2"></div>
-        <div id="options-panel" class="hidden mt-6">
+        <div id="options-panel" class="hidden mt-6 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label
+                for="table-strategy"
+                class="block mb-2 text-sm font-medium text-gray-300"
+                >Chế độ phát hiện bảng</label
+              >
+              <select
+                id="table-strategy"
+                class="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded-lg text-sm text-white focus:ring-indigo-500 focus:border-indigo-500"
+              >
+                <option value="auto" selected>
+                  Tự động (có khung, không khung &amp; scan)
+                </option>
+                <option value="lines">Chỉ bảng có khung kẻ viền</option>
+                <option value="text">Theo cột chữ (bảng không kẻ khung)</option>
+              </select>
+            </div>
+            <div>
+              <label
+                for="sheet-layout"
+                class="block mb-2 text-sm font-medium text-gray-300"
+                >Cách chia Sheet</label
+              >
+              <select
+                id="sheet-layout"
+                class="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded-lg text-sm text-white focus:ring-indigo-500 focus:border-indigo-500"
+              >
+                <option value="per-table" selected>Mỗi bảng một Sheet</option>
+                <option value="per-page">Gom bảng theo từng trang</option>
+                <option value="single-sheet">Tất cả vào một Sheet</option>
+              </select>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer text-sm text-gray-300">
+            <input
+              id="ocr-scanned"
+              type="checkbox"
+              checked
+              class="w-4 h-4 text-indigo-600 bg-gray-700 border-gray-600 rounded focus:ring-indigo-500"
+            />
+            <span>Tự động nhận dạng bảng trên trang scan / ảnh (OCR tiếng Việt)</span>
+          </label>
           <button id="process-btn" class="btn-gradient w-full">
-            Convert to Excel
+            Chuyển sang Excel (.xlsx)
           </button>
         </div>
       </div>

@@ -13,6 +13,7 @@ import {
 import { getPDFDocument } from './helpers.js';
 import { loadPdfDocument } from './load-pdf-document.js';
 import { createConfiguredTesseractWorker } from './tesseract-runtime.js';
+import { detectScanGridBoundaries } from './pdf-tables.js';
 
 export interface OcrOptions {
   language: string;
@@ -28,6 +29,8 @@ export interface OcrOptions {
    * a text-based conversion such as PDF to Word.
    */
   textOnly?: boolean;
+  /** Restrict OCR to specific 1-based page numbers (default: all pages). */
+  pageNumbers?: number[];
   onProgress?: (status: string, progress: number) => void;
 }
 
@@ -41,6 +44,7 @@ export interface OcrResult {
   pdfBytes: Uint8Array;
   pdfDoc: PDFDocument;
   fullText: string;
+  pageTexts: string[];
   warnings: OcrWarning[];
 }
 
@@ -157,9 +161,9 @@ const DESCENT_RATIO = 0.22;
 const MIN_TEXT_SIZE = 4;
 
 /**
- * Draws each recognized line as one visible run of text where the scan had
- * it. One font size per line, in half-point steps, so the lines of a
- * paragraph come out alike instead of every word getting its own size.
+ * Draws each recognized line segment cleanly so columns and table cells remain
+ * separated and bounding boxes do not overlap (preventing pdf2docx from dropping
+ * lines due to overlap).
  */
 function drawOcrTextLines(
   page: ReturnType<typeof PDFDocument.prototype.addPage>,
@@ -170,31 +174,68 @@ function drawOcrTextLines(
 ): number {
   let droppedLines = 0;
   for (const line of ocrPage.lines) {
-    const text = line.words
-      .map((word) => word.text.replace(/[\p{Cc}\p{Cf}]/gu, '').trim())
-      .filter(Boolean)
-      .join(' ');
-    if (!text) continue;
+    const cleanWords = line.words
+      .map((word) => ({
+        text: word.text.replace(/[\p{Cc}\p{Cf}]/gu, '').trim(),
+        bbox: word.bbox,
+      }))
+      .filter((w) => Boolean(w.text));
+    if (cleanWords.length === 0) continue;
 
-    const font = /[^\p{ASCII}]/u.test(text) ? primaryFont : latinFont;
-    const width = line.bbox.x1 - line.bbox.x0;
-    const height = line.bbox.y1 - line.bbox.y0;
-    try {
-      const widthAtOne = font.widthOfTextAtSize(text, 1);
-      const fitted = widthAtOne > 0 ? width / widthAtOne : height;
-      const size = Math.max(
-        MIN_TEXT_SIZE,
-        Math.round(Math.min(fitted, height) * 2) / 2
-      );
-      page.drawText(text, {
-        x: line.bbox.x0,
-        y: pageHeight - line.bbox.y1 + height * DESCENT_RATIO,
-        font,
-        size,
-        color: rgb(0, 0, 0),
-      });
-    } catch {
-      droppedLines++;
+    cleanWords.sort((a, b) => a.bbox.x0 - b.bbox.x0);
+    const lineHeight = Math.max(6, line.bbox.y1 - line.bbox.y0);
+    const colGapThreshold = Math.max(lineHeight * 1.6, 14);
+    const bulletPrefixRe = /^(?:[-–—•*▪+]|\d+[.)]|[a-zA-Z][.)])$/;
+
+    // Split wide horizontal gaps into separate phrases so multi-column text &
+    // table cells do not merge into a single spanning box, while keeping a
+    // leading bullet/list marker attached to its paragraph text.
+    const segments: Array<{ text: string; x0: number; x1: number; y0: number; y1: number }> = [];
+    for (const w of cleanWords) {
+      const prev = segments[segments.length - 1];
+      const gap = prev ? w.bbox.x0 - prev.x1 : Infinity;
+      const isBulletPrefix =
+        prev &&
+        segments.length === 1 &&
+        bulletPrefixRe.test(prev.text) &&
+        gap <= lineHeight * 4;
+      if (prev && (gap <= colGapThreshold || isBulletPrefix)) {
+        prev.text = `${prev.text} ${w.text}`;
+        prev.x1 = Math.max(prev.x1, w.bbox.x1);
+        prev.y0 = Math.min(prev.y0, w.bbox.y0);
+        prev.y1 = Math.max(prev.y1, w.bbox.y1);
+      } else {
+        segments.push({
+          text: w.text,
+          x0: w.bbox.x0,
+          x1: w.bbox.x1,
+          y0: w.bbox.y0,
+          y1: w.bbox.y1,
+        });
+      }
+    }
+
+    for (const seg of segments) {
+      const font = /[^\p{ASCII}]/u.test(seg.text) ? primaryFont : latinFont;
+      const width = Math.max(4, seg.x1 - seg.x0);
+      const height = Math.max(6, seg.y1 - seg.y0);
+      try {
+        const widthAtOne = font.widthOfTextAtSize(seg.text, 1);
+        const fitted = widthAtOne > 0 ? width / widthAtOne : height * 0.85;
+        const size = Math.max(
+          MIN_TEXT_SIZE,
+          Math.round(Math.min(fitted, height * 0.85) * 2) / 2
+        );
+        page.drawText(seg.text, {
+          x: seg.x0,
+          y: pageHeight - seg.y1 + height * DESCENT_RATIO,
+          font,
+          size,
+          color: rgb(0, 0, 0),
+        });
+      } catch {
+        droppedLines++;
+      }
     }
   }
   return droppedLines;
@@ -253,6 +294,7 @@ export async function performOcr(
   );
 
   let fullText = '';
+  const pageTexts: string[] = [];
   let newPdfDoc: PDFDocument | undefined;
 
   try {
@@ -267,7 +309,11 @@ export async function performOcr(
     }
 
     const sourcePdfDoc = await loadPdfDocument(pdfBytes);
-    const pdf = await getPDFDocument({ data: pdfBytes }).promise;
+    const pdfDataCopy =
+      pdfBytes instanceof Uint8Array
+        ? pdfBytes.slice()
+        : new Uint8Array(pdfBytes.slice(0));
+    const pdf = await getPDFDocument({ data: pdfDataCopy }).promise;
     newPdfDoc = await PDFDocument.create();
 
     newPdfDoc.registerFontkit(fontkit);
@@ -336,10 +382,16 @@ export async function performOcr(
       latinFont = primaryFont;
     }
 
-    for (let i = 1; i <= pdf.numPages; i++) {
+    const targetPages =
+      options.pageNumbers && options.pageNumbers.length > 0
+        ? options.pageNumbers.filter((p) => p >= 1 && p <= pdf.numPages)
+        : Array.from({ length: pdf.numPages }, (_, idx) => idx + 1);
+
+    for (let idx = 0; idx < targetPages.length; idx++) {
+      const i = targetPages[idx];
       progress(
-        `Processing page ${i} of ${pdf.numPages}`,
-        (i - 1) / pdf.numPages
+        `Processing page ${idx + 1} of ${targetPages.length}`,
+        idx / targetPages.length
       );
 
       const pdfJsPage = await pdf.getPage(i);
@@ -354,6 +406,15 @@ export async function performOcr(
 
         await pdfJsPage.render({ canvasContext: context, viewport, canvas })
           .promise;
+
+        const baseSize = pdfJsPage.getViewport({ scale: 1 });
+        const detectedGrid = textOnly
+          ? detectScanGridBoundaries(
+              context.getImageData(0, 0, canvas.width, canvas.height),
+              baseSize.width,
+              baseSize.height
+            )
+          : null;
 
         if (binarize) {
           binarizeCanvas(context);
@@ -385,15 +446,38 @@ export async function performOcr(
 
         if (textOnly) {
           // The rendered page, rotation included, is what was recognized.
-          const size = pdfJsPage.getViewport({ scale: 1 });
-          const textPage = newPdfDoc.addPage([size.width, size.height]);
+          const textPage = newPdfDoc.addPage([baseSize.width, baseSize.height]);
+          if (detectedGrid) {
+            const { colsPts, rowsPts } = detectedGrid;
+            const leftX = colsPts[0];
+            const rightX = colsPts[colsPts.length - 1];
+            const topY = baseSize.height - rowsPts[0];
+            const bottomY = baseSize.height - rowsPts[rowsPts.length - 1];
+            for (const yTop of rowsPts) {
+              const y = baseSize.height - yTop;
+              textPage.drawLine({
+                start: { x: leftX, y },
+                end: { x: rightX, y },
+                thickness: 0.75,
+                color: rgb(0, 0, 0),
+              });
+            }
+            for (const x of colsPts) {
+              textPage.drawLine({
+                start: { x, y: topY },
+                end: { x, y: bottomY },
+                thickness: 0.75,
+                color: rgb(0, 0, 0),
+              });
+            }
+          }
           if (pageHocr) {
             const ocrPage = parseHocrDocument(pageHocr);
-            scaleOcrPageToPdfPoints(ocrPage, size.width, size.height);
+            scaleOcrPageToPdfPoints(ocrPage, baseSize.width, baseSize.height);
             const droppedLines = drawOcrTextLines(
               textPage,
               ocrPage,
-              size.height,
+              baseSize.height,
               primaryFont,
               latinFont
             );
@@ -406,6 +490,7 @@ export async function performOcr(
             }
           }
           fullText += pageText + '\n\n';
+          pageTexts.push(pageText);
           continue;
         }
 
@@ -434,6 +519,7 @@ export async function performOcr(
         }
 
         fullText += pageText + '\n\n';
+        pageTexts.push(pageText);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         warnings.push({ page: i, kind: 'page-error', message });
@@ -459,6 +545,7 @@ export async function performOcr(
     pdfBytes: new Uint8Array(savedBytes),
     pdfDoc: newPdfDoc,
     fullText,
+    pageTexts,
     warnings,
   };
 }

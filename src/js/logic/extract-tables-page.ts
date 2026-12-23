@@ -4,7 +4,13 @@ import { createIcons, icons } from 'lucide';
 import JSZip from 'jszip';
 import { loadPyMuPDFMainThread } from '../utils/pymupdf-loader.js';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
+import { deduplicateFileName } from '../utils/deduplicate-filename.js';
+import { extractTablesFromPdf, tableRowsToCsv } from '../utils/pdf-tables.js';
+
 let file: File | null = null;
+
+const isPdfFile = (f: File) =>
+  f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
 
 const updateUI = () => {
   const fileDisplayArea = document.getElementById('file-display-area');
@@ -55,29 +61,9 @@ const resetState = () => {
   updateUI();
 };
 
-function tableToCsv(rows: (string | null)[][]): string {
-  return rows
-    .map((row) =>
-      row
-        .map((cell) => {
-          const cellStr = cell ?? '';
-          if (
-            cellStr.includes(',') ||
-            cellStr.includes('"') ||
-            cellStr.includes('\n')
-          ) {
-            return `"${cellStr.replace(/"/g, '""')}"`;
-          }
-          return cellStr;
-        })
-        .join(',')
-    )
-    .join('\n');
-}
-
 async function extract() {
   if (!file) {
-    showAlert('No File', 'Please upload a PDF file first.');
+    showAlert('Chưa chọn tệp', 'Vui lòng tải lên tệp PDF trước.');
     return;
   }
 
@@ -90,7 +76,7 @@ async function extract() {
   });
 
   try {
-    showLoader('Loading Engine...');
+    showLoader('Đang tải bộ trích xuất bảng...');
     const pymupdf = await loadPyMuPDFMainThread();
 
     hideLoader();
@@ -99,42 +85,19 @@ async function extract() {
     pwResult.pdf.destroy();
     file = pwResult.file;
 
-    showLoader('Extracting tables...');
-
-    const doc = await pymupdf.open(file);
-    const pageCount = doc.pageCount;
-    const baseName = file.name.replace(/\.[^/.]+$/, '');
-
-    interface TableData {
-      page: number;
-      tableIndex: number;
-      rows: (string | null)[][];
-      markdown: string;
-      rowCount: number;
-      colCount: number;
-    }
-
-    const allTables: TableData[] = [];
-
-    for (let i = 0; i < pageCount; i++) {
-      showLoader(`Scanning page ${i + 1} of ${pageCount}...`);
-      const page = doc.getPage(i);
-      const tables = page.findTables();
-
-      tables.forEach((table, tableIdx) => {
-        allTables.push({
-          page: i + 1,
-          tableIndex: tableIdx + 1,
-          rows: table.rows,
-          markdown: table.markdown,
-          rowCount: table.rowCount,
-          colCount: table.colCount,
-        });
-      });
-    }
+    const baseName = file.name.replace(/\.pdf$/i, '');
+    const allTables = await extractTablesFromPdf(pymupdf, file, {
+      strategy: 'auto',
+      ocrScannedPages: true,
+      onProgress: (msg) => showLoader(msg),
+    });
 
     if (allTables.length === 0) {
-      showAlert('No Tables Found', 'No tables were detected in this PDF.');
+      hideLoader();
+      showAlert(
+        'Không tìm thấy bảng',
+        'Không phát hiện bảng nào trong tệp PDF này.'
+      );
       return;
     }
 
@@ -145,38 +108,40 @@ async function extract() {
       let mimeType: string;
 
       if (format === 'csv') {
-        content = tableToCsv(table.rows);
+        content = '\uFEFF' + tableRowsToCsv(table.rows);
         ext = 'csv';
-        mimeType = 'text/csv';
+        mimeType = 'text/csv;charset=utf-8;';
       } else if (format === 'json') {
         content = JSON.stringify(table.rows, null, 2);
         ext = 'json';
-        mimeType = 'application/json';
+        mimeType = 'application/json;charset=utf-8;';
       } else {
         content = table.markdown;
         ext = 'md';
-        mimeType = 'text/markdown';
+        mimeType = 'text/markdown;charset=utf-8;';
       }
 
       const blob = new Blob([content], { type: mimeType });
       downloadFile(blob, `${baseName}_table.${ext}`);
+      hideLoader();
       showAlert(
-        'Success',
-        `Extracted 1 table successfully!`,
+        'Hoàn tất',
+        'Đã trích xuất thành công 1 bảng!',
         'success',
         resetState
       );
     } else {
-      showLoader('Creating ZIP file...');
+      showLoader('Đang tạo tệp ZIP...');
       const zip = new JSZip();
+      const usedNames = new Set<string>();
 
       allTables.forEach((table, idx) => {
-        const filename = `table_${idx + 1}_page${table.page}`;
+        const filename = `bang_${idx + 1}_trang${table.page}`;
         let content: string;
         let ext: string;
 
         if (format === 'csv') {
-          content = tableToCsv(table.rows);
+          content = '\uFEFF' + tableRowsToCsv(table.rows);
           ext = 'csv';
         } else if (format === 'json') {
           content = JSON.stringify(table.rows, null, 2);
@@ -186,22 +151,24 @@ async function extract() {
           ext = 'md';
         }
 
-        zip.file(`${filename}.${ext}`, content);
+        const entry = deduplicateFileName(`${filename}.${ext}`, usedNames);
+        zip.file(entry, content);
       });
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       downloadFile(zipBlob, `${baseName}_tables.zip`);
+      hideLoader();
       showAlert(
-        'Success',
-        `Extracted ${allTables.length} tables successfully!`,
+        'Hoàn tất',
+        `Đã trích xuất ${allTables.length} bảng thành công!`,
         'success',
         resetState
       );
     }
   } catch (e) {
     console.error(e);
-    const message = e instanceof Error ? e.message : 'Unknown error';
-    showAlert('Error', `Failed to extract tables. ${message}`);
+    const message = e instanceof Error ? e.message : String(e);
+    showAlert('Lỗi', `Không trích xuất được bảng. ${message}`);
   } finally {
     hideLoader();
   }
@@ -221,12 +188,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const handleFileSelect = (newFiles: FileList | null) => {
     if (!newFiles || newFiles.length === 0) return;
-    const validFile = Array.from(newFiles).find(
-      (f) => f.type === 'application/pdf'
-    );
+    const validFile = Array.from(newFiles).find(isPdfFile);
 
     if (!validFile) {
-      showAlert('Invalid File', 'Please upload a PDF file.');
+      showAlert('Tệp không hợp lệ', 'Vui lòng tải lên tệp PDF (.pdf).');
       return;
     }
 

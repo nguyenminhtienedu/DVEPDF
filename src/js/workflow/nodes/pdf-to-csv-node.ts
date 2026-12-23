@@ -5,23 +5,9 @@ import type { SocketData } from '../types';
 import { requirePdfInput, extractAllPdfs } from '../types';
 import { downloadFile } from '../../utils/helpers.js';
 import { loadPyMuPDFMainThread } from '../../utils/pymupdf-loader.js';
+import { deduplicateFileName } from '../../utils/deduplicate-filename.js';
+import { extractTablesFromPdf, buildCsvBlob } from '../../utils/pdf-tables.js';
 import { wfError } from '../errors';
-
-function tableToCsv(rows: (string | null)[][]): string {
-  return rows
-    .map((row) =>
-      row
-        .map((cell) => {
-          const str = String(cell ?? '');
-          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-            return `"${str.replace(/"/g, '""')}"`;
-          }
-          return str;
-        })
-        .join(',')
-    )
-    .join('\n');
-}
 
 export class PdfToCsvNode extends BaseWorkflowNode {
   readonly category = 'Output' as const;
@@ -33,26 +19,20 @@ export class PdfToCsvNode extends BaseWorkflowNode {
     this.addInput('pdf', new ClassicPreset.Input(pdfSocket, 'PDF'));
   }
 
-  private async extractTables(bytes: Uint8Array): Promise<(string | null)[][]> {
+  private async extractCsvBlob(
+    bytes: Uint8Array,
+    filename: string
+  ): Promise<Blob | null> {
     const pymupdf = await loadPyMuPDFMainThread();
-    const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
-    const doc = await pymupdf.open(blob);
-    const allRows: (string | null)[][] = [];
-
-    try {
-      const pageCount = doc.pageCount;
-      for (let i = 0; i < pageCount; i++) {
-        const page = doc.getPage(i);
-        const tables = page.findTables();
-        tables.forEach((table: { rows: (string | null)[][] }) => {
-          allRows.push(...table.rows);
-        });
-      }
-    } finally {
-      doc.close();
-    }
-
-    return allRows;
+    const file = new File([new Uint8Array(bytes)], filename, {
+      type: 'application/pdf',
+    });
+    const tables = await extractTablesFromPdf(pymupdf, file, {
+      strategy: 'auto',
+      ocrScannedPages: true,
+    });
+    if (tables.length === 0) return null;
+    return buildCsvBlob(tables);
   }
 
   async data(
@@ -62,23 +42,32 @@ export class PdfToCsvNode extends BaseWorkflowNode {
     const allPdfs = extractAllPdfs(pdfInputs);
 
     if (allPdfs.length === 1) {
-      const allRows = await this.extractTables(allPdfs[0].bytes);
-      if (allRows.length === 0) {
+      const csvBlob = await this.extractCsvBlob(
+        allPdfs[0].bytes,
+        allPdfs[0].filename
+      );
+      if (!csvBlob) {
         throw new Error(wfError('pdfToCsvNoTables'));
       }
-      const csv = tableToCsv(allRows);
-      const csvBlob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const name = allPdfs[0].filename.replace(/\.pdf$/i, '') + '.csv';
       downloadFile(csvBlob, name);
     } else {
       const JSZip = (await import('jszip')).default;
       const zip = new JSZip();
+      const usedNames = new Set<string>();
+      let count = 0;
       for (const pdf of allPdfs) {
-        const allRows = await this.extractTables(pdf.bytes);
-        if (allRows.length === 0) continue;
-        const csv = tableToCsv(allRows);
-        const name = pdf.filename.replace(/\.pdf$/i, '') + '.csv';
-        zip.file(name, csv);
+        const csvBlob = await this.extractCsvBlob(pdf.bytes, pdf.filename);
+        if (!csvBlob) continue;
+        const name = deduplicateFileName(
+          pdf.filename.replace(/\.pdf$/i, '') + '.csv',
+          usedNames
+        );
+        zip.file(name, await csvBlob.arrayBuffer());
+        count++;
+      }
+      if (count === 0) {
+        throw new Error(wfError('pdfToCsvNoTables'));
       }
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       downloadFile(zipBlob, 'csv_files.zip');

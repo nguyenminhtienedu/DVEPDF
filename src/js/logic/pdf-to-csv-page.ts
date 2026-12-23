@@ -3,7 +3,16 @@ import { downloadFile, formatBytes } from '../utils/helpers.js';
 import { createIcons, icons } from 'lucide';
 import { loadPyMuPDFMainThread } from '../utils/pymupdf-loader.js';
 import { loadPdfWithPasswordPrompt } from '../utils/password-prompt.js';
+import {
+  extractTablesFromPdf,
+  buildCsvBlob,
+  type TableDetectionStrategy,
+} from '../utils/pdf-tables.js';
+
 let file: File | null = null;
+
+const isPdfFile = (f: File) =>
+  f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
 
 const updateUI = () => {
   const fileDisplayArea = document.getElementById('file-display-area');
@@ -54,33 +63,20 @@ const resetState = () => {
   updateUI();
 };
 
-function tableToCsv(rows: (string | null)[][]): string {
-  return rows
-    .map((row) =>
-      row
-        .map((cell) => {
-          const cellStr = cell ?? '';
-          if (
-            cellStr.includes(',') ||
-            cellStr.includes('"') ||
-            cellStr.includes('\n')
-          ) {
-            return `"${cellStr.replace(/"/g, '""')}"`;
-          }
-          return cellStr;
-        })
-        .join(',')
-    )
-    .join('\n');
-}
-
 async function convert() {
   if (!file) {
-    showAlert('No File', 'Please upload a PDF file first.');
+    showAlert('Chưa chọn tệp', 'Vui lòng tải lên tệp PDF trước.');
     return;
   }
 
-  showLoader('Loading Engine...');
+  const strategy =
+    ((document.getElementById('table-strategy') as HTMLSelectElement | null)
+      ?.value as TableDetectionStrategy) || 'auto';
+  const ocrScannedPages =
+    (document.getElementById('ocr-scanned') as HTMLInputElement | null)
+      ?.checked ?? true;
+
+  showLoader('Đang tải bộ trích xuất bảng...');
 
   try {
     const pymupdf = await loadPyMuPDFMainThread();
@@ -91,43 +87,35 @@ async function convert() {
     pwResult.pdf.destroy();
     file = pwResult.file;
 
-    showLoader('Extracting tables...');
+    const baseName = file.name.replace(/\.pdf$/i, '');
+    const tables = await extractTablesFromPdf(pymupdf, file, {
+      strategy,
+      ocrScannedPages,
+      onProgress: (msg) => showLoader(msg),
+    });
 
-    const doc = await pymupdf.open(file);
-    const pageCount = doc.pageCount;
-    const baseName = file.name.replace(/\.[^/.]+$/, '');
-
-    const allRows: (string | null)[][] = [];
-
-    for (let i = 0; i < pageCount; i++) {
-      showLoader(`Scanning page ${i + 1} of ${pageCount}...`);
-      const page = doc.getPage(i);
-      const tables = page.findTables();
-
-      tables.forEach((table) => {
-        allRows.push(...table.rows);
-        allRows.push([]);
-      });
-    }
-
-    if (allRows.length === 0) {
-      showAlert('No Tables Found', 'No tables were detected in this PDF.');
+    if (tables.length === 0) {
+      hideLoader();
+      showAlert(
+        'Không tìm thấy bảng',
+        'Không phát hiện dữ liệu dạng bảng trong tệp PDF này.'
+      );
       return;
     }
 
-    const csvContent = tableToCsv(allRows.filter((row) => row.length > 0));
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = buildCsvBlob(tables);
     downloadFile(blob, `${baseName}.csv`);
+    hideLoader();
     showAlert(
-      'Success',
-      'PDF converted to CSV successfully!',
+      'Hoàn tất',
+      `Đã trích xuất ${tables.length} bảng sang CSV (UTF-8)!`,
       'success',
       resetState
     );
   } catch (e) {
     console.error(e);
-    const message = e instanceof Error ? e.message : 'Unknown error';
-    showAlert('Error', `Failed to convert PDF to CSV. ${message}`);
+    const message = e instanceof Error ? e.message : String(e);
+    showAlert('Lỗi', `Không chuyển được PDF sang CSV. ${message}`);
   } finally {
     hideLoader();
   }
@@ -147,12 +135,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const handleFileSelect = (newFiles: FileList | null) => {
     if (!newFiles || newFiles.length === 0) return;
-    const validFile = Array.from(newFiles).find(
-      (f) => f.type === 'application/pdf'
-    );
+    const validFile = Array.from(newFiles).find(isPdfFile);
 
     if (!validFile) {
-      showAlert('Invalid File', 'Please upload a PDF file.');
+      showAlert('Tệp không hợp lệ', 'Vui lòng tải lên tệp PDF (.pdf).');
       return;
     }
 

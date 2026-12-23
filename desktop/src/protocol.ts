@@ -19,34 +19,87 @@ const MIME_MAP: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.ttf': 'font/ttf',
+  '.ttc': 'font/collection',
+  '.otf': 'font/otf',
   '.pdf': 'application/pdf',
 };
 
 const SYSTEM_FONT_ALLOWLIST: Record<string, string[]> = {
-  'times-regular.ttf': ['times.ttf'],
-  'times-bold.ttf': ['timesbd.ttf'],
-  'times-italic.ttf': ['timesi.ttf'],
-  'times-boldItalic.ttf': ['timesbi.ttf'],
-  'sans-regular.ttf': ['arial.ttf'],
-  'sans-bold.ttf': ['arialbd.ttf'],
-  'sans-italic.ttf': ['ariali.ttf'],
-  'sans-boldItalic.ttf': ['arialbi.ttf'],
-  'mono-regular.ttf': ['cour.ttf'],
-  'mono-bold.ttf': ['courbd.ttf'],
-  'mono-italic.ttf': ['couri.ttf'],
-  'mono-boldItalic.ttf': ['courbi.ttf'],
+  'times-regular.ttf': ['times.ttf', 'Times New Roman.ttf', 'LiberationSerif-Regular.ttf'],
+  'times-bold.ttf': ['timesbd.ttf', 'Times New Roman Bold.ttf', 'LiberationSerif-Bold.ttf'],
+  'times-italic.ttf': ['timesi.ttf', 'Times New Roman Italic.ttf', 'LiberationSerif-Italic.ttf'],
+  'times-boldItalic.ttf': ['timesbi.ttf', 'Times New Roman Bold Italic.ttf', 'LiberationSerif-BoldItalic.ttf'],
+  'sans-regular.ttf': ['arial.ttf', 'Arial.ttf', 'LiberationSans-Regular.ttf'],
+  'sans-bold.ttf': ['arialbd.ttf', 'Arial Bold.ttf', 'LiberationSans-Bold.ttf'],
+  'sans-italic.ttf': ['ariali.ttf', 'Arial Italic.ttf', 'LiberationSans-Italic.ttf'],
+  'sans-boldItalic.ttf': ['arialbi.ttf', 'Arial Bold Italic.ttf', 'LiberationSans-BoldItalic.ttf'],
+  'mono-regular.ttf': ['cour.ttf', 'Courier New.ttf', 'LiberationMono-Regular.ttf'],
+  'mono-bold.ttf': ['courbd.ttf', 'Courier New Bold.ttf', 'LiberationMono-Bold.ttf'],
+  'mono-italic.ttf': ['couri.ttf', 'Courier New Italic.ttf', 'LiberationMono-Italic.ttf'],
+  'mono-boldItalic.ttf': ['courbi.ttf', 'Courier New Bold Italic.ttf', 'LiberationMono-BoldItalic.ttf'],
+  'calibri-regular.ttf': ['calibri.ttf'],
+  'calibri-bold.ttf': ['calibrib.ttf'],
+  'calibri-italic.ttf': ['calibrii.ttf'],
+  'calibri-boldItalic.ttf': ['calibriz.ttf'],
+  'cambria-regular.ttc': ['cambria.ttc', 'cambria.ttf'],
+  'cambria-bold.ttf': ['cambriab.ttf'],
+  'cambria-italic.ttf': ['cambriai.ttf'],
+  'cambria-boldItalic.ttf': ['cambriaz.ttf'],
+  'tahoma-regular.ttf': ['tahoma.ttf', 'Tahoma.ttf'],
+  'tahoma-bold.ttf': ['tahomabd.ttf', 'Tahoma Bold.ttf'],
+  'verdana-regular.ttf': ['verdana.ttf', 'Verdana.ttf'],
+  'verdana-bold.ttf': ['verdanab.ttf', 'Verdana Bold.ttf'],
+  'verdana-italic.ttf': ['verdanai.ttf', 'Verdana Italic.ttf'],
+  'verdana-boldItalic.ttf': ['verdanaz.ttf', 'Verdana Bold Italic.ttf'],
+  'georgia-regular.ttf': ['georgia.ttf', 'Georgia.ttf'],
+  'georgia-bold.ttf': ['georgiab.ttf', 'Georgia Bold.ttf'],
+  'georgia-italic.ttf': ['georgiai.ttf', 'Georgia Italic.ttf'],
+  'georgia-boldItalic.ttf': ['georgiaz.ttf', 'Georgia Bold Italic.ttf'],
+  'segoeui-regular.ttf': ['segoeui.ttf'],
+  'segoeui-bold.ttf': ['segoeuib.ttf'],
+  'segoeui-italic.ttf': ['segoeuii.ttf'],
+  'segoeui-boldItalic.ttf': ['segoeuiz.ttf'],
+  'consola-regular.ttf': ['consola.ttf'],
+  'consola-bold.ttf': ['consolab.ttf'],
+  'consola-italic.ttf': ['consolai.ttf'],
+  'consola-boldItalic.ttf': ['consolaz.ttf'],
 };
+
+function systemFontDirs(): string[] {
+  if (process.platform === 'win32') {
+    return [
+      path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts'),
+      ...(process.env.LOCALAPPDATA
+        ? [path.join(process.env.LOCALAPPDATA, 'Microsoft', 'Windows', 'Fonts')]
+        : []),
+    ];
+  }
+  if (process.platform === 'darwin') {
+    return [
+      '/System/Library/Fonts/Supplemental',
+      '/Library/Fonts',
+      '/System/Library/Fonts',
+    ];
+  }
+  return [
+    '/usr/share/fonts/truetype/liberation',
+    '/usr/share/fonts/truetype/msttcorefonts',
+    '/usr/share/fonts/truetype',
+    '/usr/share/fonts',
+  ];
+}
 
 function resolveSystemFont(pathname: string): string | null {
   if (!pathname.startsWith('/__system-fonts/')) return null;
   const key = path.posix.basename(pathname);
   const candidates = SYSTEM_FONT_ALLOWLIST[key];
   if (!candidates) return null;
-  const fontDir = path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts');
-  for (const name of candidates) {
-    const candidate = path.join(fontDir, name);
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return candidate;
+  for (const fontDir of systemFontDirs()) {
+    for (const name of candidates) {
+      const candidate = path.join(fontDir, name);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
     }
   }
   return null;

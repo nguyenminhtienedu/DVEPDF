@@ -15,29 +15,43 @@ import { deduplicateFileName } from '../utils/deduplicate-filename.js';
 import { convertToDocx, recognizeIfScanned } from '../utils/pdf-to-docx.js';
 
 // Without a warning, a long document looks like a hang.
-const SLOW_NOTE = ' Long documents can take several minutes.';
+const SLOW_NOTE = ' Tài liệu dài hoặc trang scan có thể mất vài phút.';
 
 function recognize(file: File) {
   return recognizeIfScanned(file, {
-    onScan: () => showLoader('Scanned document: recognizing text (OCR)...'),
+    mode: 'auto',
+    onDetect: (_kind, msg) => showLoader(msg),
+    onScan: (scanCount, totalPages) =>
+      showLoader(
+        `Phát hiện ${scanCount}/${totalPages} trang ảnh/scan: đang nhận dạng chữ (OCR)...`
+      ),
     onPage: (at, total) =>
-      showLoader(`Recognizing text (OCR): Processing page ${at} of ${total}`),
+      showLoader(`Đang nhận dạng chữ (OCR): trang ${at}/${total}...`),
   });
 }
 
 /** One file to .docx, showing the page pdf2docx is reading or writing. */
-function toDocx(pymupdf: PyMuPDFInstance, file: File, name: string) {
-  return convertToDocx(pymupdf, file, (writing, at, total) =>
-    showLoader(
-      writing
-        ? `Converting ${name}: writing page ${at} of ${total}...`
-        : `Converting ${name}: reading page ${at} of ${total}...`
-    )
+function toDocx(
+  pymupdf: PyMuPDFInstance,
+  file: File,
+  name: string,
+  decodeSpacePlaceholders: boolean
+) {
+  return convertToDocx(
+    pymupdf,
+    file,
+    (writing, at, total) =>
+      showLoader(
+        writing
+          ? `Đang tạo ${name}: trang ${at}/${total}...`
+          : `Đang phân tích ${name}: trang ${at}/${total}...`
+      ),
+    { decodeSpacePlaceholders }
   );
 }
 
 const OCR_NOTE =
-  ' The PDF was a scan, so its text was recognized with OCR: please check it against the original.';
+  ' Một số trang scan đã được nhận dạng chữ (OCR); vui lòng kiểm tra lại định dạng và chính tả so với bản gốc.';
 
 document.addEventListener('DOMContentLoaded', () => {
   const fileInput = document.getElementById('file-input') as HTMLInputElement;
@@ -124,32 +138,45 @@ document.addEventListener('DOMContentLoaded', () => {
   const convert = async () => {
     try {
       if (state.files.length === 0) {
-        showAlert('No Files', 'Please select at least one PDF file.');
+        showAlert('Chưa chọn tệp', 'Vui lòng chọn ít nhất một tệp PDF.');
         return;
       }
 
-      showLoader('Loading PDF converter...');
+      showLoader('Đang tải bộ chuyển đổi PDF sang Word...');
       const pymupdf = await loadPyMuPDF();
 
       hideLoader();
-      state.files = await batchDecryptIfNeeded(state.files);
-      showLoader('Converting...');
+      const decrypted = await batchDecryptIfNeeded(state.files);
+      if (!decrypted || decrypted.length === 0) return;
+      state.files = decrypted;
+      showLoader('Đang chuyển đổi...');
 
       if (state.files.length === 1) {
         const file = state.files[0];
-        showLoader(`Converting ${file.name}...`);
+        showLoader(`Đang phân tích ${file.name}...`);
 
         const source = await recognize(file);
-        showLoader(`Converting ${file.name}...${SLOW_NOTE}`);
-        const docxBlob = await toDocx(pymupdf, source.file, file.name);
+        showLoader(`Đang chuyển ${file.name} sang Word...${SLOW_NOTE}`);
+        const docxBlob = await toDocx(
+          pymupdf,
+          source.file,
+          file.name,
+          source.remappedSpaces
+        );
         const outName = file.name.replace(/\.pdf$/i, '') + '.docx';
 
         downloadFile(docxBlob, outName);
         hideLoader();
 
+        const extraNote = source.recognized
+          ? OCR_NOTE
+          : source.repairedFonts > 0
+            ? ' Đã tự động khôi phục bảng mã font tiếng Việt từ PDF.'
+            : '';
+
         showAlert(
-          'Conversion Complete',
-          `Successfully converted ${file.name} to DOCX.${source.recognized ? OCR_NOTE : ''}`,
+          'Chuyển đổi hoàn tất',
+          `Đã chuyển đổi ${file.name} sang DOCX thành công.${extraNote}`,
           'success',
           () => resetState()
         );
@@ -162,18 +189,19 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = 0; i < state.files.length; i++) {
           const file = state.files[i];
           showLoader(
-            `Converting ${i + 1}/${state.files.length}: ${file.name}...`
+            `Đang phân tích ${i + 1}/${state.files.length}: ${file.name}...`
           );
 
           const source = await recognize(file);
           recognized ||= source.recognized;
           showLoader(
-            `Converting ${i + 1}/${state.files.length}: ${file.name}...${SLOW_NOTE}`
+            `Đang chuyển ${i + 1}/${state.files.length}: ${file.name}...${SLOW_NOTE}`
           );
           const docxBlob = await toDocx(
             pymupdf,
             source.file,
-            `${i + 1}/${state.files.length}: ${file.name}`
+            `${i + 1}/${state.files.length}: ${file.name}`,
+            source.remappedSpaces
           );
           const baseName = file.name.replace(/\.pdf$/i, '');
           const arrayBuffer = await docxBlob.arrayBuffer();
@@ -184,15 +212,15 @@ document.addEventListener('DOMContentLoaded', () => {
           zip.file(zipEntryName, arrayBuffer);
         }
 
-        showLoader('Creating ZIP archive...');
+        showLoader('Đang tạo tệp ZIP...');
         const zipBlob = await zip.generateAsync({ type: 'blob' });
 
         downloadFile(zipBlob, 'converted-documents.zip');
         hideLoader();
 
         showAlert(
-          'Conversion Complete',
-          `Successfully converted ${state.files.length} PDF(s) to DOCX.${recognized ? OCR_NOTE : ''}`,
+          'Chuyển đổi hoàn tất',
+          `Đã chuyển đổi ${state.files.length} tệp PDF sang DOCX thành công.${recognized ? OCR_NOTE : ''}`,
           'success',
           () => resetState()
         );
@@ -200,8 +228,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e: unknown) {
       hideLoader();
       showAlert(
-        'Error',
-        `An error occurred during conversion. Error: ${e instanceof Error ? e.message : String(e)}`
+        'Lỗi',
+        `Đã xảy ra lỗi khi chuyển đổi. Lỗi: ${e instanceof Error ? e.message : String(e)}`
       );
     }
   };

@@ -229,17 +229,20 @@ const STRINGS = {
     gridStepBlank: 'Thêm trang trống ở vị trí {n}',
     studioToWord: 'PDF sang Word',
     studioToWordHint:
-      'Tạo tệp Word (.docx) sửa được từ tài liệu đang mở, gồm cả thay đổi chưa lưu',
+      'Tự động nhận diện PDF xuất từ Word, PDF lỗi font hay bản scan/ảnh để chuyển sang Word (.docx) giữ đúng dấu tiếng Việt',
     studioScanLabel: 'Nếu là bản scan',
-    studioScanOcr: 'Nhận dạng chữ (OCR) để sửa được',
+    studioScanOcr: 'Tự động OCR trang scan/ảnh',
+    studioScanOcrAll: 'OCR toàn bộ trang (sửa lỗi font)',
     studioScanKeep: 'Giữ nguyên ảnh trang',
     studioConvertStarting:
-      'Đang chuẩn bị bộ chuyển đổi… Tài liệu dài có thể mất vài phút.',
+      'Đang phân tích loại PDF và chuẩn bị bộ chuyển đổi…',
     studioOcrPage: 'Nhận dạng chữ (OCR): trang {at}/{total}…',
     studioWordReading: 'Đọc trang {at}/{total}…',
     studioWordWriting: 'Tạo trang Word {at}/{total}…',
     studioOcrNote:
-      'Đây là bản scan nên chữ được nhận dạng bằng OCR: hãy đối chiếu lại với bản gốc',
+      'Đã tự động nhận diện trang scan/ảnh và chạy OCR: vui lòng đối chiếu nhanh với bản gốc',
+    studioFontRepairedNote:
+      'Đã tự động khôi phục bảng mã font tiếng Việt từ PDF xuất từ Word/WPS',
     studioToText: 'PDF sang văn bản',
     studioToTextHint: 'Lấy toàn bộ chữ của tài liệu thành tệp .txt',
     studioTextEmpty:
@@ -618,17 +621,20 @@ const STRINGS = {
     gridStepBlank: 'Blank page at position {n}',
     studioToWord: 'PDF to Word',
     studioToWordHint:
-      'Make an editable Word file (.docx) from the open document, unsaved changes included',
+      'Automatically detects Word-exported PDFs, broken-font PDFs, and scanned/image pages to produce an editable .docx',
     studioScanLabel: 'If it is a scan',
-    studioScanOcr: 'Recognize the text (OCR) so it can be edited',
+    studioScanOcr: 'Auto-OCR scanned pages',
+    studioScanOcrAll: 'OCR all pages (fix broken fonts)',
     studioScanKeep: 'Keep the page images',
     studioConvertStarting:
-      'Preparing the converter… Long documents can take several minutes.',
+      'Analyzing PDF type and preparing the converter…',
     studioOcrPage: 'Recognizing text (OCR): page {at}/{total}…',
     studioWordReading: 'Reading page {at}/{total}…',
     studioWordWriting: 'Writing Word page {at}/{total}…',
     studioOcrNote:
-      'This was a scan, so its text was recognized with OCR: please check it against the original',
+      'Scanned/image pages were automatically recognized with OCR: please check against the original',
+    studioFontRepairedNote:
+      'Automatically repaired broken Vietnamese font encoding from Word/WPS PDF',
     studioToText: 'PDF to text',
     studioToTextHint: "Take all of the document's text into a .txt file",
     studioTextEmpty:
