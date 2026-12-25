@@ -24,6 +24,11 @@ import {
   type ReleaseInstaller,
 } from './release-installer.js';
 import {
+  applyDeltaPlan,
+  parseBlockmap,
+  planDeltaUpdate,
+} from './delta-updater.js';
+import {
   IPC_CHANNELS,
   PRINT_DUPLEX_MODES,
   PRINT_PAPER_SIZES,
@@ -877,6 +882,141 @@ function canSelfUpdate(): boolean {
 // the page only asks to install and never hands over a URL to run.
 let pendingInstaller: ReleaseInstaller | null = null;
 
+const UPDATE_CACHE_DIR_NAME = 'update-cache';
+const CACHED_INSTALLER_FILE = 'current-installer.exe';
+const DELTA_MAX_RATIO = 0.85;
+
+function updateCacheDir(): string {
+  return path.join(app.getPath('userData'), UPDATE_CACHE_DIR_NAME);
+}
+
+function blockmapCachePath(version: string): string {
+  const safe = version.replace(/[^0-9A-Za-z._-]/g, '');
+  return path.join(updateCacheDir(), `blockmap-${safe}.gz`);
+}
+
+function saveBlockmapCache(version: string | undefined, bytes: Buffer): void {
+  if (!version) return;
+  try {
+    const dir = updateCacheDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const target = blockmapCachePath(version);
+    fs.writeFileSync(target, bytes);
+    // Keep only the latest blockmap file
+    for (const entry of fs.readdirSync(dir)) {
+      if (entry.startsWith('blockmap-') && entry.endsWith('.gz')) {
+        const full = path.join(dir, entry);
+        if (full !== target) fs.rmSync(full, { force: true });
+      }
+    }
+  } catch (e) {
+    console.warn('[Main] Could not cache blockmap:', e);
+  }
+}
+
+async function fetchBuffer(url: string): Promise<Buffer> {
+  const response = await net.fetch(url, {
+    headers: { 'User-Agent': `DVE-PDF/${appVersion()}` },
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} fetching ${url}`);
+  }
+  return Buffer.from(await response.arrayBuffer());
+}
+
+/**
+ * Loads the `.blockmap` for the currently installed version (from local cache,
+ * or fetched once ~150 KB from GitHub Releases if the user installed manually).
+ */
+async function loadCurrentBlockmap(
+  currentVer: string,
+  cachedExeSize: number
+): Promise<ReturnType<typeof parseBlockmap> | null> {
+  const cachedPath = blockmapCachePath(currentVer);
+  if (fs.existsSync(cachedPath)) {
+    try {
+      const bm = parseBlockmap(fs.readFileSync(cachedPath));
+      if (bm.totalSize === cachedExeSize) return bm;
+    } catch {
+      // Stale/corrupted cached blockmap; re-fetch below
+    }
+  }
+
+  const archTag = process.arch === 'ia32' ? 'x86' : 'x64';
+  const url = `${RELEASES_PAGE}/download/v${currentVer}/DVE-PDF-${currentVer}-Windows-${archTag}-Setup.exe.blockmap`;
+  try {
+    const gz = await fetchBuffer(url);
+    const bm = parseBlockmap(gz);
+    if (bm.totalSize !== cachedExeSize) return null;
+    saveBlockmapCache(currentVer, gz);
+    return bm;
+  } catch {
+    return null;
+  }
+}
+
+async function tryDeltaDownload(
+  installer: ReleaseInstaller,
+  dest: string,
+  onProgress: (p: UpdateProgress) => void
+): Promise<{ sha256: string; newBlockmapGz: Buffer } | null> {
+  if (!installer.blockmapUrl) return null;
+  const cachedExe = path.join(updateCacheDir(), CACHED_INSTALLER_FILE);
+  if (!fs.existsSync(cachedExe)) return null;
+
+  const cachedExeSize = fs.statSync(cachedExe).size;
+  if (cachedExeSize <= 0) return null;
+
+  try {
+    const [oldMap, newBlockmapGz] = await Promise.all([
+      loadCurrentBlockmap(appVersion(), cachedExeSize),
+      fetchBuffer(installer.blockmapUrl),
+    ]);
+    if (!oldMap) return null;
+    const newMap = parseBlockmap(newBlockmapGz);
+    const plan = planDeltaUpdate(oldMap, newMap);
+
+    // If almost the whole file changed (e.g. Electron runtime bump), full download is simpler
+    if (
+      plan.downloadBytes <= 0 ||
+      plan.downloadBytes >= plan.totalSize * DELTA_MAX_RATIO
+    ) {
+      return null;
+    }
+
+    console.log(
+      `[Main] Delta update: downloading ${(plan.downloadBytes / 1024 / 1024).toFixed(1)} MB of ${(plan.totalSize / 1024 / 1024).toFixed(1)} MB (${plan.httpRequests} requests)`
+    );
+    onProgress({ received: 0, total: plan.downloadBytes, delta: true });
+
+    const { sha256 } = await applyDeltaPlan({
+      oldFilePath: cachedExe,
+      destFilePath: dest,
+      plan,
+      fetchRange: async (start, end) => {
+        const res = await net.fetch(installer.url, {
+          headers: {
+            Range: `bytes=${start}-${end}`,
+            'User-Agent': `DVE-PDF/${appVersion()}`,
+          },
+        });
+        if (!res.body) {
+          throw new Error(`Empty response body for range ${start}-${end}`);
+        }
+        return { status: res.status, body: res.body };
+      },
+      onProgress: (received, total) =>
+        onProgress({ received, total, delta: true }),
+    });
+
+    return { sha256, newBlockmapGz };
+  } catch (e) {
+    console.warn('[Main] Delta update unavailable, falling back to full:', e);
+    fs.rmSync(dest, { force: true });
+    return null;
+  }
+}
+
 async function downloadInstaller(
   installer: ReleaseInstaller,
   dest: string,
@@ -903,7 +1043,7 @@ async function downloadInstaller(
       if (!out.write(Buffer.from(value))) {
         await new Promise((resolve) => out.once('drain', resolve));
       }
-      onProgress({ received, total });
+      onProgress({ received, total, delta: false });
     }
   } finally {
     await new Promise<void>((resolve) => out.end(resolve));
@@ -921,21 +1061,50 @@ ipcMain.handle(
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, installer.name);
-    let sha256: string;
-    try {
-      sha256 = await downloadInstaller(installer, file, (progress) => {
-        if (!event.sender.isDestroyed()) {
-          event.sender.send(IPC_CHANNELS.UPDATE_PROGRESS, progress);
-        }
-      });
-    } catch (e) {
-      console.warn('[Main] Update download failed:', e);
-      return { ok: false, error: 'download' };
+    const sendProgress = (progress: UpdateProgress) => {
+      if (!event.sender.isDestroyed()) {
+        event.sender.send(IPC_CHANNELS.UPDATE_PROGRESS, progress);
+      }
+    };
+
+    let newBlockmapGz: Buffer | null = null;
+
+    // 1. Try differential (.blockmap) update first so only changed blocks download
+    const deltaResult = await tryDeltaDownload(installer, file, sendProgress);
+    if (deltaResult && deltaResult.sha256 === installer.sha256) {
+      newBlockmapGz = deltaResult.newBlockmapGz;
+    } else {
+      if (deltaResult) {
+        console.warn(
+          '[Main] Delta hash mismatch, retrying with full download:',
+          deltaResult.sha256,
+          installer.sha256
+        );
+        fs.rmSync(file, { force: true });
+      }
+      let sha256: string;
+      try {
+        sha256 = await downloadInstaller(installer, file, sendProgress);
+      } catch (e) {
+        console.warn('[Main] Update download failed:', e);
+        return { ok: false, error: 'download' };
+      }
+      if (sha256 !== installer.sha256) {
+        console.warn('[Main] Update hash mismatch:', sha256, installer.sha256);
+        fs.rmSync(dir, { recursive: true, force: true });
+        return { ok: false, error: 'verify' };
+      }
+      if (installer.blockmapUrl) {
+        newBlockmapGz = await fetchBuffer(installer.blockmapUrl).catch(
+          () => null
+        );
+      }
     }
-    if (sha256 !== installer.sha256) {
-      console.warn('[Main] Update hash mismatch:', sha256, installer.sha256);
-      fs.rmSync(dir, { recursive: true, force: true });
-      return { ok: false, error: 'verify' };
+
+    // Cache the new version's blockmap (~150 KB) so the next update is also delta.
+    // The installer itself is copied to update-cache by NSIS customInstall.
+    if (newBlockmapGz) {
+      saveBlockmapCache(installer.version, newBlockmapGz);
     }
 
     // Silent install over the current one, then the installer starts the

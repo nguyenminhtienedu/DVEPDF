@@ -1,4 +1,4 @@
-# Builds DVE-PDF installers from a version tag (e.g. v1.0.5) or manual dispatch.
+# Builds DVE-PDF installers from a version tag (e.g. v1.0.6) or manual dispatch.
 # Windows and Linux build and publish to GitHub Releases immediately (~3 min),
 # while macOS builds independently and attaches .dmg packages whenever ready.
 name: DVE-PDF Desktop Release (Windows, macOS, Linux)
@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag or ref to build (e.g. v1.0.5)
+        description: Release tag or ref to build (e.g. v1.0.6)
         required: true
-        default: 'v1.0.5'
+        default: 'v1.0.6'
       notes:
         description: Ghi chú cập nhật hiển thị cho người dùng (bỏ trống sẽ lấy theo commit)
         required: false
@@ -89,11 +89,12 @@ jobs:
           cd release
           shopt -s nullglob
           files=(DVE-PDF-*-Windows-*.exe DVE-PDF-*-Linux-*.AppImage DVE-PDF-*-Linux-*.deb)
+          blockmaps=(DVE-PDF-*-Windows-*.exe.blockmap)
           test "${#files[@]}" -gt 0
           sha256sum "${files[@]}" | tee "SHA256SUMS-${{ matrix.name }}.txt"
           {
             echo "list<<EOF"
-            for f in "${files[@]}" "SHA256SUMS-${{ matrix.name }}.txt"; do
+            for f in "${files[@]}" "${blockmaps[@]}" "SHA256SUMS-${{ matrix.name }}.txt"; do
               echo "release/$f"
             done
             echo "EOF"
@@ -133,7 +134,7 @@ jobs:
         run: |
           cd artifacts
           shopt -s nullglob
-          assets=(DVE-PDF-*.exe DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
+          assets=(DVE-PDF-*.exe DVE-PDF-*.exe.blockmap DVE-PDF-*.AppImage DVE-PDF-*.deb SHA256SUMS-*.txt)
           test "${#assets[@]}" -gt 0
 
           sha_block=$(mktemp)

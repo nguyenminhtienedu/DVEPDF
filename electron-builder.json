@@ -55,6 +55,7 @@
   },
   "nsis": {
     "artifactName": "${productName}-${version}-Windows-x64-Setup.${ext}",
+    "include": "build-resources/installer.nsh",
     "oneClick": false,
     "perMachine": false,
     "allowElevation": false,

@@ -1,5 +1,12 @@
 # Nhật ký cập nhật DVE-PDF
 
+## v1.0.6
+
+- **Nâng cấp cơ chế tự động cập nhật — chỉ tải phần thay đổi (Delta Update):**
+  - Sử dụng `.blockmap` và tải theo phân đoạn (`HTTP Range 206`), chỉ tải phần thay đổi (~20–35 MB thay vì tải lại toàn bộ ~145 MB) và vẫn kiểm tra an toàn SHA-256 toàn tệp trước khi cài đè.
+  - Hiển thị rõ dung lượng thực tế đang tải (MB) ngay trên thanh tiến trình cập nhật.
+  - *(Từ bản v1.0.6 trở đi, các bản cập nhật kế tiếp sẽ tự động áp dụng tải phần thay đổi siêu nhẹ.)*
+
 ## v1.0.5
 
 - **Bổ sung thanh chế độ xem kiểu Word ở góc dưới bên phải** (hoạt động trên cả **Đọc PDF** và **Ký & Ý kiến PDF**):

@@ -385,7 +385,9 @@ const STRINGS = {
     updateToastTitle: 'Có bản cập nhật mới',
     updateNotesTitle: 'Nội dung cập nhật',
     updateClose: 'Đóng',
-    updateInstalling: 'Đang tải bản cài đặt… {pct}%',
+    updateInstalling: 'Đang tải bản cập nhật… {pct}%',
+    updateInstallingDelta: 'Đang tải phần thay đổi… {pct}% ({done} / {total} MB)',
+    updateInstallingFull: 'Đang tải bản cài đặt… {pct}% ({done} / {total} MB)',
     updateRestarting: 'Đang cài đặt, ứng dụng sẽ tự mở lại sau ít giây…',
     updateInstallFailed:
       'Không cập nhật tự động được. Bấm "Có gì mới" để tải bản cài đặt.',
@@ -792,7 +794,9 @@ const STRINGS = {
     updateToastTitle: 'Update available',
     updateNotesTitle: "What's in this update",
     updateClose: 'Close',
-    updateInstalling: 'Downloading the installer… {pct}%',
+    updateInstalling: 'Downloading update… {pct}%',
+    updateInstallingDelta: 'Downloading changed files… {pct}% ({done} / {total} MB)',
+    updateInstallingFull: 'Downloading installer… {pct}% ({done} / {total} MB)',
     updateRestarting: 'Installing. The app will open again in a few seconds…',
     updateInstallFailed:
       'Could not update automatically. Use "What\'s new" to download the installer.',

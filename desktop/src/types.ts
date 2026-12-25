@@ -127,6 +127,8 @@ export type InstallUpdateResult =
 export interface UpdateProgress {
   received: number;
   total: number;
+  /** True when downloading only the changed blocks via `.blockmap`. */
+  delta?: boolean;
 }
 
 /** A file the app just finished saving through a download. */

@@ -164,10 +164,19 @@ async function install(
   status.textContent = ds('updateInstalling', { pct: 0 });
   bar.parentElement?.classList.remove('hidden');
 
-  const off = bridge.onUpdateProgress?.(({ received, total }) => {
+  const off = bridge.onUpdateProgress?.(({ received, total, delta }) => {
     const pct = total > 0 ? Math.min(100, (received / total) * 100) : 0;
     bar.style.width = `${pct.toFixed(1)}%`;
-    status.textContent = ds('updateInstalling', { pct: pct.toFixed(0) });
+    if (total > 0) {
+      const done = (received / (1024 * 1024)).toFixed(1);
+      const totalMb = (total / (1024 * 1024)).toFixed(1);
+      status.textContent = ds(
+        delta ? 'updateInstallingDelta' : 'updateInstallingFull',
+        { pct: pct.toFixed(0), done, total: totalMb }
+      );
+    } else {
+      status.textContent = ds('updateInstalling', { pct: pct.toFixed(0) });
+    }
   });
   try {
     await bridge.checkForUpdate();

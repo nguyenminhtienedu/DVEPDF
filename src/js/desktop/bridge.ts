@@ -139,7 +139,7 @@ interface DesktopBridge {
     | { ok: false; error: 'manual' | 'download' | 'verify' | 'launch' }
   >;
   onUpdateProgress?(
-    cb: (p: { received: number; total: number }) => void
+    cb: (p: { received: number; total: number; delta?: boolean }) => void
   ): () => void;
   onDownloadSaved(cb: (saved: SavedDownload) => void): () => void;
   setSaveTarget(mode: SaveMode, path: string): Promise<boolean>;

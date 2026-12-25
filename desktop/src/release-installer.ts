@@ -9,6 +9,10 @@ export interface ReleaseInstaller {
   size: number;
   /** Lowercase hex. */
   sha256: string;
+  /** Optional `.blockmap` asset URL for differential (delta) updates. */
+  blockmapUrl?: string;
+  /** Version extracted from the installer filename (e.g. "1.0.6"). */
+  version?: string;
 }
 
 interface ReleaseAsset {
@@ -67,11 +71,23 @@ export function findInstaller(
   }
   if (!HEX_64.test(sha256)) return null;
 
+  const blockmapAsset = assets.find(
+    (a) =>
+      a.name === `${name}.blockmap` &&
+      typeof a.browser_download_url === 'string' &&
+      a.browser_download_url.startsWith(downloadPrefix)
+  );
+  const versionMatch = /^DVE-PDF-([\w.-]+)-Windows-(?:x64|x86)-Setup\.exe$/.exec(
+    name
+  );
+
   return {
     name,
     url,
     size: typeof asset.size === 'number' ? asset.size : 0,
     sha256,
+    blockmapUrl: blockmapAsset?.browser_download_url as string | undefined,
+    version: versionMatch?.[1],
   };
 }
 
