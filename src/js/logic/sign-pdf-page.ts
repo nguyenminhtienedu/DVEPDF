@@ -1471,6 +1471,10 @@ function buildPlacedComment(
   const editor = doc.createElement('div');
   editor.className = 'cit-comment-editor';
   editor.contentEditable = 'true';
+  editor.spellcheck = false;
+  editor.setAttribute('spellcheck', 'false');
+  editor.setAttribute('autocorrect', 'off');
+  editor.setAttribute('autocapitalize', 'off');
   editor.setAttribute('role', 'textbox');
   editor.setAttribute('aria-multiline', 'true');
   editor.setAttribute('data-placeholder', 'Nhập ý kiến / văn bản…');

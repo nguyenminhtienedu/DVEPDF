@@ -4506,3 +4506,229 @@ html[data-theme='light'] .dve-confirm-btn-discard:hover {
 html[data-theme='light'] .dve-confirm-btn-stay {
   color: #ffffff;
 }
+
+/* ---- Word-style View Modes & Zoom bar (bottom-right of desktop statusbar) ---- */
+.desktop-view-modes {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.desktop-view-modes.hidden {
+  display: none;
+}
+
+.desktop-vm-pages {
+  @apply text-xs text-gray-400;
+  padding-right: 0.25rem;
+  white-space: nowrap;
+}
+
+.desktop-vm-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.desktop-vm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-gray-400);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.desktop-vm-btn i {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.desktop-vm-btn:hover {
+  background-color: rgb(148 163 184 / 0.16);
+  color: var(--color-white);
+}
+
+.desktop-vm-btn[aria-pressed='true'] {
+  background-color: rgb(11 121 247 / 0.18);
+  color: var(--color-indigo-400);
+}
+
+html[data-theme='light'] .desktop-vm-btn[aria-pressed='true'] {
+  background-color: rgb(29 78 216 / 0.12);
+  color: #1d4ed8;
+}
+
+.desktop-vm-divider {
+  width: 1px;
+  height: 14px;
+  background-color: var(--color-gray-700);
+  flex-shrink: 0;
+}
+
+.desktop-vm-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.desktop-vm-zoom-btn {
+  width: 20px;
+  height: 20px;
+}
+
+.desktop-vm-zoom-btn i {
+  font-size: 12px;
+}
+
+.desktop-vm-slider {
+  width: 84px;
+  height: 4px;
+  accent-color: #1d4ed8;
+  cursor: pointer;
+  margin: 0 2px;
+}
+
+.desktop-vm-pct {
+  min-width: 40px;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-gray-300);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.desktop-vm-pct:hover {
+  background-color: rgb(148 163 184 / 0.16);
+  color: var(--color-white);
+}
+
+/* ---- Distraction-free Read Mode (Word Read Mode) ---- */
+body.dve-read-mode:has(#desktop-sidebar) {
+  padding-left: 0 !important;
+}
+
+body.dve-read-mode #desktop-sidebar,
+body.dve-read-mode .desktop-workspace-bar,
+body.dve-read-mode #comment-format-bar,
+body.dve-read-mode #viewer-tabs,
+body.dve-read-mode #viewer-actions,
+body.dve-read-mode #studio-drawer,
+body.dve-read-mode .page-grid {
+  display: none !important;
+}
+
+body.dve-read-mode .pdf-view-panel,
+body.dve-read-mode.desktop-workspace #uploader {
+  height: calc(100vh - 2rem) !important;
+}
+
+.dve-read-exit {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-gray-700);
+  background: color-mix(in srgb, var(--color-gray-800) 90%, transparent);
+  color: var(--color-gray-200);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+  backdrop-filter: blur(8px);
+  opacity: 0.45;
+  cursor: pointer;
+  transition:
+    opacity 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.dve-read-exit:hover,
+.dve-read-exit:focus-visible {
+  opacity: 1;
+  background: var(--color-indigo-600);
+  border-color: var(--color-indigo-600);
+  color: #ffffff;
+}
+
+.dve-read-exit.hidden {
+  display: none;
+}
+
+.dve-read-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid var(--color-gray-700);
+  background: color-mix(in srgb, var(--color-gray-800) 86%, transparent);
+  color: var(--color-gray-200);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  backdrop-filter: blur(6px);
+  opacity: 0.35;
+  cursor: pointer;
+  transition:
+    opacity 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.dve-read-nav i {
+  font-size: 20px;
+}
+
+.dve-read-nav-prev {
+  left: 10px;
+}
+
+.dve-read-nav-next {
+  right: 10px;
+}
+
+.dve-read-nav:hover:not(:disabled),
+.dve-read-nav:focus-visible:not(:disabled) {
+  opacity: 1;
+  background: var(--color-indigo-600);
+  border-color: var(--color-indigo-600);
+  color: #ffffff;
+}
+
+.dve-read-nav:disabled {
+  opacity: 0.12;
+  cursor: default;
+}
+
+.dve-read-nav.hidden {
+  display: none;
+}

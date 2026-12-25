@@ -523,6 +523,9 @@ export function initDesktopShell(options: ShellOptions): void {
   void import('./empty-state.js').then(({ initEmptyState }) =>
     initEmptyState()
   );
+  void import('./view-modes.js').then(({ initDesktopViewModes }) =>
+    initDesktopViewModes()
+  );
   initToolWorkspace({
     back:
       opened?.backFromTool ??

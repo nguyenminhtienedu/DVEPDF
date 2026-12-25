@@ -1,5 +1,13 @@
 # Nhật ký cập nhật DVE-PDF
 
+## v1.0.5
+
+- **Bổ sung thanh chế độ xem kiểu Word ở góc dưới bên phải** (hoạt động trên cả **Đọc PDF** và **Ký & Ý kiến PDF**):
+  - **Chế độ đọc (Read Mode):** ẩn thanh bên và các thanh công cụ phía trên để đọc tập trung, tự động căn trang sách 2 trang hoặc vừa khít khung, kèm nút mũi tên lật trang hai bên và phím `Esc` thoát nhanh.
+  - Chuyển nhanh giữa **Bố cục trang (Một trang)**, **Xem hai trang song song**, **Xem trọn từng trang** và **Trình chiếu toàn màn hình**.
+  - Thêm chỉ báo số trang và **thanh trượt thu phóng nhanh** (`25%–300%`) kèm nút chuyển nhanh `Vừa chiều rộng / Vừa trang / 100%`.
+- **Tắt gạch chân đỏ kiểm tra chính tả** trong khung **Thêm ý kiến** và toàn bộ ô nhập tiếng Việt trên ứng dụng Desktop.
+
 ## v1.0.4
 
 - **Nâng cấp hiệu năng và độ chính xác bộ công cụ chuyển đổi (PDF ↔ Word, Excel, CSV, Text):**

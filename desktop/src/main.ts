@@ -430,6 +430,8 @@ function createWindow(filePath?: string): BrowserWindow {
       // pauses whenever the window is minimised or covered, so a long
       // conversion would stall until the user comes back.
       backgroundThrottling: false,
+      // Avoid red English spellcheck squiggles under Vietnamese text/comments.
+      spellcheck: false,
       sandbox: false,
       webSecurity: true,
     },

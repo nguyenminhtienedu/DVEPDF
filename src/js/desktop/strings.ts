@@ -394,6 +394,18 @@ const STRINGS = {
     autoUpdate: 'Tự động kiểm tra cập nhật',
     autoUpdateDescription:
       'Tự động kiểm tra GitHub khi có phiên bản DVE-PDF mới và hiển thị thông báo cập nhật.',
+    viewModeRead: 'Chế độ đọc (Read Mode)',
+    viewModeSingle: 'Bố cục trang — Một trang',
+    viewModeTwoPages: 'Xem hai trang song song',
+    viewModePageFit: 'Xem trọn từng trang',
+    viewModeFullscreen: 'Trình chiếu toàn màn hình',
+    viewModeExitRead: 'Thoát chế độ đọc (Esc)',
+    viewModePrevPage: 'Trang trước',
+    viewModeNextPage: 'Trang sau',
+    viewModeZoomOut: 'Thu nhỏ',
+    viewModeZoomIn: 'Phóng to',
+    viewModeZoomReset: 'Chuyển nhanh Vừa chiều rộng / Vừa trang / 100%',
+    viewModePageIndicator: 'Trang {page} / {total}',
   },
   en: {
     searchPlaceholder: 'Search tools…',
@@ -789,6 +801,18 @@ const STRINGS = {
     autoUpdate: 'Check for updates automatically',
     autoUpdateDescription:
       'Automatically checks GitHub for new DVE-PDF releases and prompts when an update is available.',
+    viewModeRead: 'Read Mode',
+    viewModeSingle: 'Single Page (Print Layout)',
+    viewModeTwoPages: 'Two Pages Side by Side',
+    viewModePageFit: 'Single Page Fit',
+    viewModeFullscreen: 'Full Screen Presentation',
+    viewModeExitRead: 'Exit Read Mode (Esc)',
+    viewModePrevPage: 'Previous page',
+    viewModeNextPage: 'Next page',
+    viewModeZoomOut: 'Zoom out',
+    viewModeZoomIn: 'Zoom in',
+    viewModeZoomReset: 'Cycle Fit Width / Fit Page / 100%',
+    viewModePageIndicator: 'Page {page} / {total}',
   },
 } as const;
 
